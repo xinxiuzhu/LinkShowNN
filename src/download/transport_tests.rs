@@ -531,3 +531,78 @@ async fn hls_disguised_playlist_is_not_passed_to_local_ffmpeg() {
     assert!(files(&directory).is_empty());
     assert_eq!(fixture.finish().await.len(), 2);
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn mux_and_hls_ffmpeg_disable_stdin_and_close_terminal_input() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tools = tempfile::tempdir().unwrap();
+    let fake_ffmpeg = tools.path().join("fake-ffmpeg");
+    // 验证调用方同时传入了 -nostdin 且把标准输入重定向到了空设备（非终端且立即返回 EOF）。
+    std::fs::write(
+        &fake_ffmpeg,
+        r#"#!/bin/sh
+set -eu
+has_nostdin=0
+last=""
+for arg in "$@"; do
+    if [ "$arg" = "-nostdin" ]; then
+        has_nostdin=1
+    fi
+    last="$arg"
+done
+if [ "$has_nostdin" -ne 1 ]; then
+    echo "missing -nostdin" >&2
+    exit 1
+fi
+if [ -t 0 ]; then
+    echo "stdin must not be a tty" >&2
+    exit 1
+fi
+if [ -n "$(cat)" ]; then
+    echo "stdin must be empty null device" >&2
+    exit 1
+fi
+printf 'muxed-output' > "$last"
+"#,
+    )
+    .unwrap();
+    std::fs::set_permissions(&fake_ffmpeg, std::fs::Permissions::from_mode(0o700)).unwrap();
+
+    // 1. 验证音视频分离合流路径（mux_with_ffmpeg）。
+    let fixture = ProxyFixture::new(vec![
+        response("200 OK", Some("video/mp4"), "video-stream"),
+        response("200 OK", Some("audio/mp4"), "audio-stream"),
+    ])
+    .await;
+    let directory = tempfile::tempdir().unwrap();
+    let mut downloader = manager(&fixture, &directory);
+    downloader.ffmpeg_bin = fake_ffmpeg.as_os_str().to_os_string();
+    let dash = DownloadCandidate::video(
+        "http://8.8.8.8/video.m4s",
+        "dash.mp4",
+        "https://www.bilibili.com/",
+    )
+    .with_audio("http://8.8.8.8/audio.m4s");
+    let muxed = download(&downloader, &dash).await.unwrap();
+    assert_eq!(std::fs::read(&muxed.path).unwrap(), b"muxed-output");
+    assert_eq!(fixture.finish().await.len(), 2);
+
+    // 2. 验证 HLS 合流路径（download_hls）。
+    let fixture = ProxyFixture::new(vec![
+        response(
+            "200 OK",
+            None,
+            "#EXTM3U\n#EXTINF:1,\none.ts\n#EXT-X-ENDLIST",
+        ),
+        response("200 OK", None, &ts_packets()),
+    ])
+    .await;
+    let directory = tempfile::tempdir().unwrap();
+    let mut downloader = manager(&fixture, &directory);
+    downloader.ffmpeg_bin = fake_ffmpeg.into_os_string();
+    let remuxed = download(&downloader, &hls_candidate()).await.unwrap();
+    assert_eq!(std::fs::read(&remuxed.path).unwrap(), b"muxed-output");
+    assert_eq!(fixture.finish().await.len(), 2);
+}

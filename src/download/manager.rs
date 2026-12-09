@@ -3,6 +3,7 @@
 use std::{
     net::IpAddr,
     path::{Component, Path, PathBuf},
+    process::Stdio,
     sync::Arc,
     time::Duration,
 };
@@ -457,7 +458,8 @@ impl DownloadManager {
         let (pending, file) = PendingFile::create_new(output.to_owned())?;
         drop(file);
         let mut command = Command::new(&self.ffmpeg_bin);
-        command.kill_on_drop(true);
+        // 隔离标准输入，防止后台进程组中的 ffmpeg 触碰控制终端触发 SIGTTIN/SIGTTOU 挂起整个进程组。
+        command.stdin(Stdio::null()).kill_on_drop(true);
         let result = command
             .args([
                 "-nostdin",
@@ -509,11 +511,12 @@ impl DownloadManager {
 
     async fn mux_with_ffmpeg(&self, video: &Path, audio: &Path, output: &Path) -> Result<()> {
         let mut command = Command::new(&self.ffmpeg_bin);
-        command.kill_on_drop(true);
+        // 隔离标准输入并关闭交互模式，防止后台进程组中的 ffmpeg 触碰终端挂起整个宿主进程组。
+        command.stdin(Stdio::null()).kill_on_drop(true);
         let result = tokio::time::timeout(
             Duration::from_secs(5 * 60),
             command
-                .args(["-hide_banner", "-loglevel", "error", "-y"])
+                .args(["-nostdin", "-hide_banner", "-loglevel", "error", "-y"])
                 .args(["-i"])
                 .arg(video)
                 .args(["-i"])
