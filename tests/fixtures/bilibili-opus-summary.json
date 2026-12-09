@@ -1,0 +1,232 @@
+{
+  "item": {
+    "id_str": "1257833493956657155",
+    "type": "DYNAMIC_TYPE_ARTICLE",
+    "visible": true,
+    "modules": {
+      "module_author": {
+        "name": "万人僻易",
+        "mid": 1808218270,
+        "face": "https://i0.hdslb.com/bfs/face/member/noface.jpg",
+        "pub_ts": 1791700582
+      },
+      "module_dynamic": {
+        "major": {
+          "opus": {
+            "fold_action": [
+              "全文"
+            ],
+            "jump_url": "//www.bilibili.com/opus/1257833493956657155",
+            "pics": [],
+            "summary": {
+              "has_more": true,
+              "paragraphs": [
+                {
+                  "align": 0,
+                  "format": {
+                    "align": 0,
+                    "indent": null
+                  },
+                  "para_type": 1,
+                  "text": {
+                    "nodes": [
+                      {
+                        "type": "TEXT_NODE_TYPE_WORD",
+                        "word": {
+                          "bg_style": {
+                            "color": {}
+                          },
+                          "color": null,
+                          "font_level": "regular",
+                          "style": {},
+                          "words": "[图片]"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "align": 0,
+                  "format": {
+                    "align": 0,
+                    "indent": null
+                  },
+                  "para_type": 1,
+                  "text": {
+                    "nodes": [
+                      {
+                        "type": "TEXT_NODE_TYPE_WORD",
+                        "word": {
+                          "bg_style": {
+                            "color": {}
+                          },
+                          "color": null,
+                          "font_level": "regular",
+                          "style": {},
+                          "words": "[图片]"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "align": 0,
+                  "format": {
+                    "align": 0,
+                    "indent": null
+                  },
+                  "para_type": 1,
+                  "text": {
+                    "nodes": [
+                      {
+                        "type": "TEXT_NODE_TYPE_WORD",
+                        "word": {
+                          "bg_style": {
+                            "color": {}
+                          },
+                          "color": null,
+                          "font_level": "regular",
+                          "style": {},
+                          "words": "[图片]"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "align": 0,
+                  "format": {
+                    "align": 0,
+                    "indent": null
+                  },
+                  "para_type": 1,
+                  "text": {
+                    "nodes": [
+                      {
+                        "rich": {
+                          "jump_url": "//search.bilibili.com/all?keyword=%E9%B8%A3%E6%BD%AE%E7%BE%8E%E6%9C%AF%E8%AE%BE%E5%AE%9A%E9%9B%86",
+                          "orig_text": "#鸣潮美术设定集#",
+                          "style": {
+                            "font_level": "regular"
+                          },
+                          "text": "#鸣潮美术设定集#",
+                          "type": "RICH_TEXT_NODE_TYPE_TOPIC"
+                        },
+                        "type": "TEXT_NODE_TYPE_RICH"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "align": 0,
+                  "format": {
+                    "align": 0,
+                    "indent": null
+                  },
+                  "para_type": 1,
+                  "text": {
+                    "nodes": [
+                      {
+                        "rich": {
+                          "jump_url": "//search.bilibili.com/all?keyword=%E5%BA%93%E6%B4%9B%E6%B8%B8%E6%88%8F%E5%91%A8%E8%BE%B9",
+                          "orig_text": "#库洛游戏周边#",
+                          "style": {
+                            "font_level": "regular"
+                          },
+                          "text": "#库洛游戏周边#",
+                          "type": "RICH_TEXT_NODE_TYPE_TOPIC"
+                        },
+                        "type": "TEXT_NODE_TYPE_RICH"
+                      },
+                      {
+                        "rich": {
+                          "orig_text": "...",
+                          "text": "...",
+                          "type": "RICH_TEXT_NODE_TYPE_TEXT"
+                        },
+                        "type": "TEXT_NODE_TYPE_RICH"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "rich_text_nodes": [
+                {
+                  "orig_text": "[图片]",
+                  "text": "[图片]",
+                  "type": "RICH_TEXT_NODE_TYPE_TEXT"
+                },
+                {
+                  "orig_text": "\n",
+                  "text": "\n",
+                  "type": "RICH_TEXT_NODE_TYPE_TEXT"
+                },
+                {
+                  "orig_text": "[图片]",
+                  "text": "[图片]",
+                  "type": "RICH_TEXT_NODE_TYPE_TEXT"
+                },
+                {
+                  "orig_text": "\n",
+                  "text": "\n",
+                  "type": "RICH_TEXT_NODE_TYPE_TEXT"
+                },
+                {
+                  "orig_text": "[图片]",
+                  "text": "[图片]",
+                  "type": "RICH_TEXT_NODE_TYPE_TEXT"
+                },
+                {
+                  "orig_text": "\n",
+                  "text": "\n",
+                  "type": "RICH_TEXT_NODE_TYPE_TEXT"
+                },
+                {
+                  "jump_url": "//search.bilibili.com/all?keyword=%E9%B8%A3%E6%BD%AE%E7%BE%8E%E6%9C%AF%E8%AE%BE%E5%AE%9A%E9%9B%86",
+                  "orig_text": "#鸣潮美术设定集#",
+                  "style": {
+                    "font_level": "regular"
+                  },
+                  "text": "#鸣潮美术设定集#",
+                  "type": "RICH_TEXT_NODE_TYPE_TOPIC"
+                },
+                {
+                  "orig_text": "\n",
+                  "text": "\n",
+                  "type": "RICH_TEXT_NODE_TYPE_TEXT"
+                },
+                {
+                  "jump_url": "//search.bilibili.com/all?keyword=%E5%BA%93%E6%B4%9B%E6%B8%B8%E6%88%8F%E5%91%A8%E8%BE%B9",
+                  "orig_text": "#库洛游戏周边#",
+                  "style": {
+                    "font_level": "regular"
+                  },
+                  "text": "#库洛游戏周边#",
+                  "type": "RICH_TEXT_NODE_TYPE_TOPIC"
+                }
+              ],
+              "text": "[图片]\n[图片]\n[图片]\n#鸣潮美术设定集#\n#库洛游戏周边#"
+            },
+            "title": "鸣潮线下"
+          },
+          "type": "MAJOR_TYPE_OPUS"
+        }
+      },
+      "module_stat": {
+        "comment": {
+          "count": 0,
+          "forbidden": false
+        },
+        "forward": {
+          "count": 0,
+          "forbidden": false
+        },
+        "like": {
+          "count": 1,
+          "forbidden": false,
+          "status": false
+        }
+      }
+    }
+  }
+}

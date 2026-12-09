@@ -1,0 +1,80 @@
+[package]
+name = "linkshownn"
+version = "0.1.0"
+edition = "2024"
+authors = ["Nuono Team"]
+rust-version = "1.100.1"
+license = "Apache-2.0"
+description = "LinkShowNN: multi-platform link cards and media for Nuono"
+repository = "https://github.com/xinxiuzhu/LinkShowNN"
+readme = "README.md"
+publish = false
+
+[package.metadata.nuono]
+kind = "plugin"
+id = "linkshownn"
+name = "LinkShowNN"
+description = "多平台链接解析、图文卡片渲染与音视频下载插件"
+
+[workspace]
+resolver = "3"
+
+[lib]
+crate-type = ["rlib"]
+
+[[test]]
+name = "http_smoke"
+path = "tests/http_smoke.rs"
+harness = false
+
+[dependencies]
+nuono-plugin = { git = "https://github.com/xinxiuzhu/nuono.git", branch = "main", features = ["image"] }
+anyhow = "1"
+aes = "0.8"
+ab_glyph = "0.2"
+async-trait = "0.1"
+base64 = "0.22"
+bpi-rs = { version = "0.3.1", default-features = false, features = ["article", "bangumi", "dynamic", "fav", "live", "login", "opus", "video"] }
+futures-util = "0.3"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+cipher = { version = "0.4", features = ["block-padding"] }
+hmac = "0.13"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+md5 = "0.8"
+qrcode = { version = "0.14.1", default-features = false }
+regex = "1.10"
+resvg = { version = "0.46", default-features = false }
+rustybuzz = "=0.20.1"
+reqwest = { version = "0.13", features = ["cookies", "form", "json", "query", "stream"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.11"
+sha2 = "0.10"
+thiserror = "2"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "fs", "net", "io-util", "process"] }
+tracing = "0.1"
+unicode-segmentation = "1.13.3"
+url = "2.5"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+nuono-host-ext = { git = "https://github.com/xinxiuzhu/nuono.git", branch = "main" }
+tokio = { version = "1", features = ["test-util"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+redundant_clone = "warn"
+
+[profile.dev]
+debug = 0
+incremental = true
+
+[profile.release]
+debug = 0
+incremental = true

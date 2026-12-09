@@ -1,0 +1,235 @@
+{
+  "id": "1257833493956657155",
+  "detail": {
+    "id_str": "1257833493956657155",
+    "type": 1,
+    "basic": {
+      "is_only_fans": false
+    },
+    "modules": [
+      {
+        "module_type": "MODULE_TYPE_TITLE",
+        "module_title": {
+          "text": "鸣潮线下",
+          "tag": null,
+          "tags": []
+        }
+      },
+      {
+        "module_type": "MODULE_TYPE_AUTHOR",
+        "module_author": {
+          "name": "万人僻易",
+          "mid": 1808218270,
+          "face": "https://i0.hdslb.com/bfs/face/member/noface.jpg",
+          "pub_ts": "1791700582"
+        }
+      },
+      {
+        "module_type": "MODULE_TYPE_CONTENT",
+        "module_content": {
+          "paragraphs": [
+            {
+              "para_type": 2,
+              "align": 0,
+              "format": {
+                "align": 0,
+                "indent": null
+              },
+              "text": null,
+              "pic": {
+                "pics": [
+                  {
+                    "url": "http://i0.hdslb.com/bfs/new_dyn/7a17cecc987594c584debe7e18edf7e41808218270.jpg",
+                    "width": 1080,
+                    "height": 1080,
+                    "size": 584.372,
+                    "live_url": "",
+                    "aigc": 0,
+                    "warning": null,
+                    "comment": ""
+                  }
+                ],
+                "style": 2
+              },
+              "line": null,
+              "list": null,
+              "link_card": null,
+              "code": null,
+              "heading": null,
+              "blockquote": null
+            },
+            {
+              "para_type": 2,
+              "align": 0,
+              "format": {
+                "align": 0,
+                "indent": null
+              },
+              "text": null,
+              "pic": {
+                "pics": [
+                  {
+                    "url": "http://i0.hdslb.com/bfs/new_dyn/1982923930283e4fc7387de4b001a5471808218270.jpg",
+                    "width": 3072,
+                    "height": 3072,
+                    "size": 3842.557,
+                    "live_url": "",
+                    "aigc": 0,
+                    "warning": null,
+                    "comment": ""
+                  }
+                ],
+                "style": 2
+              },
+              "line": null,
+              "list": null,
+              "link_card": null,
+              "code": null,
+              "heading": null,
+              "blockquote": null
+            },
+            {
+              "para_type": 2,
+              "align": 0,
+              "format": {
+                "align": 0,
+                "indent": null
+              },
+              "text": null,
+              "pic": {
+                "pics": [
+                  {
+                    "url": "http://i0.hdslb.com/bfs/new_dyn/25a06b86ead828e4d15b1ab71d3447d51808218270.jpg",
+                    "width": 3072,
+                    "height": 3072,
+                    "size": 4417.688,
+                    "live_url": "",
+                    "aigc": 0,
+                    "warning": null,
+                    "comment": ""
+                  }
+                ],
+                "style": 2
+              },
+              "line": null,
+              "list": null,
+              "link_card": null,
+              "code": null,
+              "heading": null,
+              "blockquote": null
+            },
+            {
+              "para_type": 1,
+              "align": 0,
+              "format": {
+                "align": 0,
+                "indent": {
+                  "first_line_indent": 0,
+                  "indent": 0
+                }
+              },
+              "text": {
+                "nodes": [
+                  {
+                    "type": "TEXT_NODE_TYPE_RICH",
+                    "word": null,
+                    "rich": {
+                      "text": "#鸣潮美术设定集#",
+                      "orig_text": "#鸣潮美术设定集#",
+                      "type": "RICH_TEXT_NODE_TYPE_TOPIC",
+                      "jump_url": "//search.bilibili.com/all?keyword=%E9%B8%A3%E6%BD%AE%E7%BE%8E%E6%9C%AF%E8%AE%BE%E5%AE%9A%E9%9B%86",
+                      "icon_url": "",
+                      "icon_name": "",
+                      "rid": "",
+                      "emoji": null,
+                      "goods": null,
+                      "style": null,
+                      "pics": [],
+                      "video": null
+                    },
+                    "formula": null,
+                    "user": null
+                  }
+                ]
+              },
+              "pic": null,
+              "line": null,
+              "list": null,
+              "link_card": null,
+              "code": null,
+              "heading": null,
+              "blockquote": null
+            },
+            {
+              "para_type": 1,
+              "align": 0,
+              "format": {
+                "align": 0,
+                "indent": {
+                  "first_line_indent": 0,
+                  "indent": 0
+                }
+              },
+              "text": {
+                "nodes": [
+                  {
+                    "type": "TEXT_NODE_TYPE_RICH",
+                    "word": null,
+                    "rich": {
+                      "text": "#库洛游戏周边#",
+                      "orig_text": "#库洛游戏周边#",
+                      "type": "RICH_TEXT_NODE_TYPE_TOPIC",
+                      "jump_url": "//search.bilibili.com/all?keyword=%E5%BA%93%E6%B4%9B%E6%B8%B8%E6%88%8F%E5%91%A8%E8%BE%B9",
+                      "icon_url": "",
+                      "icon_name": "",
+                      "rid": "",
+                      "emoji": null,
+                      "goods": null,
+                      "style": null,
+                      "pics": [],
+                      "video": null
+                    },
+                    "formula": null,
+                    "user": null
+                  }
+                ]
+              },
+              "pic": null,
+              "line": null,
+              "list": null,
+              "link_card": null,
+              "code": null,
+              "heading": null,
+              "blockquote": null
+            }
+          ]
+        }
+      },
+      {
+        "module_type": "MODULE_TYPE_STAT",
+        "module_stat": {
+          "forward": {
+            "count": 0
+          },
+          "comment": {
+            "count": 0
+          },
+          "like": {
+            "count": 1
+          },
+          "coin": {
+            "count": 0
+          },
+          "favorite": {
+            "count": 0
+          }
+        }
+      }
+    ]
+  },
+  "isPreview": false,
+  "fallback": {
+    "id": "",
+    "type": 0
+  }
+}

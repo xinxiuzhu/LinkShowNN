@@ -1,0 +1,46 @@
+{
+  "dougaId": "46873583",
+  "currentVideoId": 37063830,
+  "title": "《鸣潮》共鸣者「菲比」角色PV | 光的方向",
+  "description": "菲比角色 PV <br> 光的方向",
+  "coverUrl": "https://imgs.aixifan.com/fixture-cover.jpg?signature=cover%2Bvalue",
+  "createTimeMillis": 1739447628596,
+  "viewCount": 1038,
+  "likeCount": 4,
+  "stowCount": 0,
+  "shareCount": 0,
+  "commentCountRealValue": 0,
+  "commentCount": 0,
+  "danmakuCount": 0,
+  "videoList": [
+    {
+      "priority": 0,
+      "danmakuGuidePosition": 10000,
+      "danmakuCountShow": "0",
+      "uploadTime": 1739445267036,
+      "sizeType": 1,
+      "danmakuCount": 0,
+      "visibleType": 1,
+      "durationMillis": 275760,
+      "title": "@鸣潮 的个人主页 - 微博",
+      "sourceStatus": 3,
+      "fileName": "@鸣潮 的个人主页 - 微博",
+      "id": "37063830"
+    }
+  ],
+  "user": {
+    "id": "25692088",
+    "name": "yys大人",
+    "headUrl": "https://imgs.aixifan.com/fixture-avatar.png",
+    "avatarImage": "https://imgs.aixifan.com/fixture-avatar-frame.gif",
+    "userHeadImgInfo": {
+      "thumbnailImageCdnUrl": "https://imgs.aixifan.com/fixture-avatar-small.png?signature=avatar%2Bvalue"
+    }
+  },
+  "currentVideoInfo": {
+    "id": "37063830",
+    "durationMillis": 275760,
+    "isKsManifest": true,
+    "ksPlayJson": "{\"version\":\"1.0.0\",\"businessType\":1,\"mediaType\":1,\"videoId\":\"97e5ab08c47f1c45\",\"hideAuto\":false,\"manualDefaultSelect\":false,\"stereoType\":0,\"adaptationSet\":[{\"id\":0,\"duration\":275785,\"representation\":[{\"id\":1,\"url\":\"https://tx-safety-video.acfun.cn/fixture-1080p.m3u8?pkey=fixture%2Bmain&quality=1080p\",\"backupUrl\":[\"https://ali-safety-video.acfun.cn/fixture-1080p.m3u8?pkey=fixture%2Bbackup&quality=1080p\"],\"maxBitrate\":3000,\"avgBitrate\":2619,\"codecs\":\"\",\"width\":1920,\"height\":1080,\"frameRate\":30.0,\"quality\":1.0,\"qualityType\":\"1080p\",\"qualityLabel\":\"1080P\",\"comment\":\"97e5ab08c47f1c45/HLS_1080P_2\",\"hdrType\":0},{\"id\":2,\"url\":\"https://tx-safety-video.acfun.cn/fixture-720p.m3u8?pkey=fixture%2Bmain&quality=720p\",\"backupUrl\":[\"https://ali-safety-video.acfun.cn/fixture-720p.m3u8?pkey=fixture%2Bbackup&quality=720p\"],\"maxBitrate\":2000,\"avgBitrate\":1774,\"codecs\":\"\",\"width\":1280,\"height\":720,\"frameRate\":30.0,\"quality\":1.0,\"qualityType\":\"720p\",\"qualityLabel\":\"720P\",\"comment\":\"97e5ab08c47f1c45/HLS_720P_2\",\"hdrType\":0},{\"id\":3,\"url\":\"https://tx-safety-video.acfun.cn/fixture-540p.m3u8?pkey=fixture%2Bmain&quality=540p\",\"backupUrl\":[\"https://ali-safety-video.acfun.cn/fixture-540p.m3u8?pkey=fixture%2Bbackup&quality=540p\"],\"maxBitrate\":900,\"avgBitrate\":877,\"codecs\":\"\",\"width\":960,\"height\":540,\"frameRate\":30.0,\"quality\":1.0,\"qualityType\":\"540p\",\"qualityLabel\":\"540P\",\"comment\":\"97e5ab08c47f1c45/HLS_540P_2\",\"hdrType\":0},{\"id\":4,\"url\":\"https://tx-safety-video.acfun.cn/fixture-360p.m3u8?pkey=fixture%2Bmain&quality=360p\",\"backupUrl\":[\"https://ali-safety-video.acfun.cn/fixture-360p.m3u8?pkey=fixture%2Bbackup&quality=360p\"],\"maxBitrate\":500,\"avgBitrate\":532,\"codecs\":\"\",\"width\":640,\"height\":360,\"frameRate\":30.0,\"quality\":1.0,\"qualityType\":\"360p\",\"qualityLabel\":\"360P\",\"comment\":\"97e5ab08c47f1c45/HLS_360P_2\",\"hdrType\":0}]}]}"
+  }
+}
