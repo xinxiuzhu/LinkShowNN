@@ -1,11 +1,11 @@
 use std::{
     collections::BTreeSet,
-    io::Cursor,
     time::{Duration, Instant},
 };
 
 use anyhow::{Result, anyhow, ensure};
 use async_trait::async_trait;
+use nuono_canvas::{DecodeLimits, Image, ImageFormat};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
@@ -103,17 +103,15 @@ impl QrChallenge {
                     !bytes.is_empty() && bytes.len() <= MAX_QR_BYTES,
                     "音乐登录二维码图片无效"
                 );
-                let format =
-                    image::guess_format(bytes).map_err(|_| anyhow!("音乐登录二维码图片无效"))?;
+                let info = Image::inspect(
+                    bytes,
+                    DecodeLimits::new()
+                        .max_bytes(MAX_QR_BYTES)
+                        .max_dimensions(MAX_QR_SIDE, MAX_QR_SIDE),
+                )
+                .map_err(|_| anyhow!("音乐登录二维码图片无效"))?;
                 ensure!(
-                    matches!(format, image::ImageFormat::Png | image::ImageFormat::Jpeg),
-                    "音乐登录二维码图片无效"
-                );
-                let (width, height) = image::ImageReader::with_format(Cursor::new(bytes), format)
-                    .into_dimensions()
-                    .map_err(|_| anyhow!("音乐登录二维码图片无效"))?;
-                ensure!(
-                    width > 0 && height > 0 && width <= MAX_QR_SIDE && height <= MAX_QR_SIDE,
+                    matches!(info.format, ImageFormat::Png | ImageFormat::Jpeg),
                     "音乐登录二维码图片无效"
                 );
             }

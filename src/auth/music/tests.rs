@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use image::{ExtendedColorType, ImageEncoder, codecs::png::PngEncoder};
+use nuono_canvas::{Canvas, Color};
 use serde_json::json;
 
 use super::*;
@@ -208,9 +208,9 @@ fn challenge_rejects_insecure_urls_bad_images_and_unbounded_state_or_lifetime() 
         )
         .is_err()
     );
-    let mut oversized_png = Vec::new();
-    PngEncoder::new(&mut oversized_png)
-        .write_image(&vec![255; 2049], 2049, 1, ExtendedColorType::L8)
+    let oversized_png = Canvas::new(2049, 1, Color::WHITE)
+        .unwrap()
+        .encode_png()
         .unwrap();
     assert!(
         QrChallenge::new(

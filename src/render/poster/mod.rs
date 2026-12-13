@@ -10,17 +10,19 @@ use crate::render::comments::{
 };
 use crate::render::{
     comments::{self, MARGIN},
-    drawing::{WHITE, blend, circle, draw_play_button, rounded_coverage},
+    drawing::{WHITE, circle, draw_play_button},
     icons::{ICON_SIZE, draw_stat_icon},
-    image::{decode, image_info, oriented_thumbnail, rounded_card},
+    image::{decode, image_info, rounded_card, thumbnail_exact},
     limits::{MAX_AVATAR_PIXELS, WIDTH},
     link_qr::{LABEL, Theme},
     text::{BOLD, avatar_initial, draw as draw_font, draw_text, ellipsize, text_width},
 };
 use crate::resolver::Card;
-use ::image::{DynamicImage, Rgb, RgbImage, imageops::FilterType};
 use anyhow::{Context, Result};
 use layout::{PosterLayout, layout_with_media};
+use nuono_canvas::{
+    Canvas, Color, FitMode, Image, LinearGradient, Point, Radius, Rect, ResizeFilter,
+};
 use std::collections::HashMap;
 
 const TEXT_WIDTH: u32 = WIDTH - MARGIN * 2;
@@ -53,74 +55,66 @@ pub(super) fn render_with_output(
     let comment_media = comments::Media::prepare(&metadata.comments, assets);
     let plan = layout_with_media(card, info, comment_media)?;
     let original = decode(bytes).context("cannot decode poster cover")?;
-    let sharp = oriented_thumbnail(
-        &original,
-        info.orientation,
-        plan.cover_width,
-        plan.cover_height,
-    )
-    .into_rgba8();
+    let sharp = thumbnail_exact(&original, plan.cover_width, plan.cover_height)?;
     drop(original);
 
-    // Blur a small preview first: the CPU and memory cost is independent of the
-    // original image's dimensions, and the cover is never replaced by an avatar.
-    let tiny = DynamicImage::ImageRgba8(sharp.clone())
-        .resize_to_fill(80, plan.height.div_ceil(10), FilterType::Triangle)
-        .into_rgba8();
-    let blurred = ::image::imageops::blur(&tiny, 7.0);
-    let background = ::image::imageops::resize(&blurred, WIDTH, plan.height, FilterType::Triangle);
-    let mut canvas = RgbImage::from_pixel(WIDTH, plan.height, Rgb([23, 25, 29]));
-    for (x, y, pixel) in background.enumerate_pixels() {
-        blend(
-            &mut canvas,
-            x,
-            y,
-            [pixel[0], pixel[1], pixel[2]],
-            f32::from(pixel[3]) / 255.0,
-        );
-    }
+    // 先缩成小图再用 SIMD 高斯模糊并拉回画布尺寸，保持背景虚化耗时与原图尺寸无关。
+    let tiny = sharp
+        .resize_fit(
+            80,
+            plan.height.div_ceil(10).max(1),
+            FitMode::Cover,
+            ResizeFilter::Bilinear,
+        )
+        .context("poster background downsample failed")?;
+    let blurred = tiny.blur(7).context("poster background blur failed")?;
+    let background = blurred
+        .resize_exact(WIDTH, plan.height, ResizeFilter::Bilinear)
+        .context("poster background upsample failed")?;
+
+    let mut canvas = Canvas::new(WIDTH, plan.height, Color::rgb(23, 25, 29))
+        .context("cannot allocate poster canvas")?;
+    canvas.paste(&background, 0, 0);
+
     let cover_x = (WIDTH - plan.cover_width) / 2;
     if plan.preview_y.is_none() {
-        let fade_start = plan.cover_height as f32 * 0.60;
-        for (x, y, pixel) in sharp.enumerate_pixels() {
-            let fade = smoothstep(fade_start, plan.cover_height as f32, y as f32);
-            blend(
-                &mut canvas,
-                cover_x + x,
-                y,
-                [pixel[0], pixel[1], pixel[2]],
-                (1.0 - fade) * f32::from(pixel[3]) / 255.0,
-            );
-        }
+        let faded = fade_bottom(&sharp, 0.60)?;
+        canvas.paste(&faded, cover_x as i32, 0);
     }
-    // Keep the top readable as a photograph; progressively darken the extended
-    // image so text and small counters retain contrast even on a white cover.
-    for y in 0..plan.height {
-        let darkness = if plan.preview_y.is_some() {
-            0.73 + 0.13 * smoothstep(0.0, plan.height as f32, y as f32)
-        } else if y < plan.title_y {
-            0.12 + 0.48 * smoothstep(0.0, plan.title_y as f32, y as f32)
-        } else {
-            0.60 + 0.26 * smoothstep(plan.title_y as f32, plan.height as f32, y as f32)
-        };
-        for x in 0..WIDTH {
-            blend(&mut canvas, x, y, [12, 14, 18], darkness);
-        }
-    }
+
+    // 顶部保留封面清晰度，下半部分渐进暗化以保证浅色封面上的文字可读性。
+    let dark = Color::rgb(12, 14, 18);
+    let height_f = plan.height as f32;
+    let gradient = if plan.preview_y.is_some() {
+        LinearGradient::vertical(
+            0.0,
+            height_f,
+            dark.with_opacity(0.73),
+            dark.with_opacity(0.86),
+        )
+    } else {
+        let split = (plan.title_y as f32 / height_f.max(1.0)).clamp(0.05, 0.95);
+        LinearGradient::new(Point::new(0.0, 0.0), Point::new(0.0, height_f))
+            .stop(0.0, dark.with_opacity(0.12))
+            .stop(split * 0.5, dark.with_opacity(0.36))
+            .stop(split, dark.with_opacity(0.60))
+            .stop(1.0, dark.with_opacity(0.86))
+    };
+    canvas.fill_linear_gradient(
+        Rect::new(0.0, 0.0, WIDTH as f32, height_f),
+        Radius::ZERO,
+        &gradient,
+    );
+
     if let Some(preview_y) = plan.preview_y {
-        let dimensions = sharp.dimensions();
-        let shorter_edge = dimensions.0.min(dimensions.1);
-        let radius = 20.0f32.min(shorter_edge as f32 / 2.0);
-        for (x, y, pixel) in sharp.enumerate_pixels() {
-            let coverage = rounded_coverage((x, y), dimensions, radius);
-            blend(
-                &mut canvas,
-                cover_x + x,
-                preview_y + y,
-                [pixel[0], pixel[1], pixel[2]],
-                coverage * f32::from(pixel[3]) / 255.0,
-            );
-        }
+        let shorter_edge = sharp.width().min(sharp.height());
+        let radius = 20.0_f32.min(shorter_edge as f32 / 2.0);
+        canvas.paste_rounded(
+            &sharp,
+            cover_x as i32,
+            preview_y as i32,
+            Radius::uniform(radius),
+        );
         draw_play_button(
             &mut canvas,
             (WIDTH / 2, preview_y + plan.cover_height / 2),
@@ -256,13 +250,39 @@ pub(super) fn render_with_output(
     rounded_card(canvas, output)
 }
 
+/// 将封面底部的预乘透明度平滑过渡到 0，使其自然融入模糊背景。
+fn fade_bottom(image: &Image, start_ratio: f32) -> Result<Image> {
+    let width = image.width();
+    let height = image.height();
+    let fade_start = height as f32 * start_ratio;
+    let mut data = image.as_premultiplied_rgba8().to_vec();
+    let row_bytes = width as usize * 4;
+    for y in (fade_start.floor() as u32)..height {
+        let fade = smoothstep(fade_start, height as f32, y as f32);
+        let keep = ((1.0 - fade) * 255.0).round() as u32;
+        let row = &mut data[y as usize * row_bytes..(y as usize + 1) * row_bytes];
+        for px in row.as_chunks_mut::<4>().0 {
+            if keep == 0 {
+                px.fill(0);
+            } else if keep < 255 {
+                let a = ((u32::from(px[3]) * keep + 127) / 255) as u8;
+                px[0] = (((u32::from(px[0]) * keep + 127) / 255) as u8).min(a);
+                px[1] = (((u32::from(px[1]) * keep + 127) / 255) as u8).min(a);
+                px[2] = (((u32::from(px[2]) * keep + 127) / 255) as u8).min(a);
+                px[3] = a;
+            }
+        }
+    }
+    Image::from_premultiplied_rgba8(width, height, data).context("poster cover fade failed")
+}
+
 fn smoothstep(start: f32, end: f32, position: f32) -> f32 {
     let t = ((position - start) / (end - start).max(1.0)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
 fn draw_author(
-    canvas: &mut RgbImage,
+    canvas: &mut Canvas,
     card: &Card,
     assets: &HashMap<String, Vec<u8>>,
     plan: &PosterLayout,
@@ -286,25 +306,10 @@ fn draw_author(
             if u64::from(info.width) * u64::from(info.height) > MAX_AVATAR_PIXELS {
                 return None;
             }
-            let original = decode(bytes).ok()?;
-            // A square crop commutes with EXIF rotations, keeping memory bounded.
-            let mut small =
-                original.resize_to_fill(POSTER_AVATAR, POSTER_AVATAR, FilterType::Triangle);
-            small.apply_orientation(info.orientation);
-            Some(small.into_rgba8())
+            decode(bytes).ok()
         });
     if let Some(avatar) = avatar {
-        for (x, y, pixel) in avatar.enumerate_pixels() {
-            let distance =
-                ((x as f32 + 0.5 - radius).powi(2) + (y as f32 + 0.5 - radius).powi(2)).sqrt();
-            blend(
-                canvas,
-                MARGIN + x,
-                plan.author_y + y,
-                [pixel[0], pixel[1], pixel[2]],
-                (radius - distance).clamp(0.0, 1.0) * f32::from(pixel[3]) / 255.0,
-            );
-        }
+        let _ = canvas.paste_circle(&avatar, MARGIN as i32, plan.author_y as i32, POSTER_AVATAR);
     } else {
         let initial = avatar_initial(&plan.author, "分");
         let x = MARGIN + POSTER_AVATAR.saturating_sub(text_width(&initial, 38.0).ceil() as u32) / 2;

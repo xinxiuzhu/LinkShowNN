@@ -1,10 +1,9 @@
-//! Offline QR codes for the original public share link.
+//! 原始公开分享链接的离线二维码绘制模块，基于 `nuono-canvas`。
 
-use image::RgbImage;
+use nuono_canvas::{Canvas, Color as CanvasColor, Radius, Rect};
 use qrcode::{Color, EcLevel, QrCode};
 use url::{Host, Url};
 
-use super::drawing::blend;
 use crate::resolver::url_policy::validate_public_url;
 
 const MAX_URL_BYTES: usize = 2048;
@@ -21,10 +20,10 @@ pub(super) enum Theme {
 }
 
 impl Theme {
-    fn foreground(self) -> [u8; 3] {
+    fn foreground(self) -> CanvasColor {
         match self {
-            Self::Poster => [224, 226, 230],
-            Self::Plain => [55, 59, 68],
+            Self::Poster => CanvasColor::rgb(224, 226, 230),
+            Self::Plain => CanvasColor::rgb(55, 59, 68),
         }
     }
 }
@@ -37,9 +36,7 @@ pub(super) struct LinkQr {
 }
 
 impl LinkQr {
-    /// Keep the exact share URL bytes, including signed query parameters.
-    /// Dense codes grow within the card's size budget rather than shrinking
-    /// modules below a readable integer size; invalid inputs simply omit QR.
+    /// 完整保留带签名参数的分享链接，优先使用高纠错级别并在尺寸预算内保证模块像素为整数。
     pub(super) fn new(source: Option<&str>, preferred_size: u32) -> Option<Self> {
         let source = source?;
         if source.is_empty() || source.len() > MAX_URL_BYTES {
@@ -51,8 +48,6 @@ impl LinkQr {
             return None;
         }
 
-        // Prefer high correction; dense links retain the medium-correction
-        // size budget without truncating their original bytes.
         for level in [EcLevel::H, EcLevel::M] {
             let code = QrCode::with_error_correction_level(source.as_bytes(), level).ok()?;
             let modules = u32::try_from(code.width()).ok()?;
@@ -76,9 +71,8 @@ impl LinkQr {
         self.size
     }
 
-    /// Keep the quiet zone free of ink and the reserved card background visible.
-    /// Soft module corners never change the module grid or resize its pixels.
-    pub(super) fn draw(&self, canvas: &mut RgbImage, x: u32, y: u32, theme: Theme) {
+    /// 保持四周静区透明不落墨，仅在数据区使用轻度圆角提升观感且不破坏网格对齐。
+    pub(super) fn draw(&self, canvas: &mut Canvas, x: u32, y: u32, theme: Theme) {
         let Some(right) = x.checked_add(self.size) else {
             return;
         };
@@ -90,38 +84,24 @@ impl LinkQr {
         }
         let foreground = theme.foreground();
         let margin = QUIET_ZONE_MODULES * self.module_pixels;
+        let module_size = self.module_pixels as f32;
         for module_y in 0..self.modules {
             for module_x in 0..self.modules {
                 if self.code[(module_x as usize, module_y as usize)] != Color::Dark {
                     continue;
                 }
-                let left = x + margin + module_x * self.module_pixels;
-                let top = y + margin + module_y * self.module_pixels;
-                for row in top..top + self.module_pixels {
-                    for column in left..left + self.module_pixels {
-                        let size = self.module_pixels as f32;
-                        let finder_or_timing = (module_y < 8
-                            && (module_x < 8 || module_x >= self.modules - 8))
-                            || (module_x < 8 && module_y >= self.modules - 8)
-                            || module_x == 6
-                            || module_y == 6;
-                        let radius = if self.module_pixels >= 3 && !finder_or_timing {
-                            size * 0.28
-                        } else {
-                            0.0
-                        };
-                        let dx = column as f32 + 0.5 - left as f32;
-                        let dy = row as f32 + 0.5 - top as f32;
-                        let cx = dx.clamp(radius, size - radius);
-                        let cy = dy.clamp(radius, size - radius);
-                        let coverage = if radius == 0.0 {
-                            1.0
-                        } else {
-                            (radius + 0.5 - ((dx - cx).powi(2) + (dy - cy).powi(2)).sqrt())
-                                .clamp(0.0, 1.0)
-                        };
-                        blend(canvas, column, row, foreground, coverage);
-                    }
+                let left = (x + margin + module_x * self.module_pixels) as f32;
+                let top = (y + margin + module_y * self.module_pixels) as f32;
+                let finder_or_timing = (module_y < 8
+                    && (module_x < 8 || module_x >= self.modules - 8))
+                    || (module_x < 8 && module_y >= self.modules - 8)
+                    || module_x == 6
+                    || module_y == 6;
+                let rect = Rect::new(left, top, module_size, module_size);
+                if self.module_pixels >= 3 && !finder_or_timing {
+                    canvas.fill_rounded_rect(rect, Radius::uniform(module_size * 0.28), foreground);
+                } else {
+                    canvas.fill_rect(rect, foreground);
                 }
             }
         }
@@ -138,8 +118,6 @@ fn public_host(url: &Url) -> bool {
                     .iter()
                     .any(|suffix| host.ends_with(suffix))
         }
-        // The common policy handles regular IPs; also reject IPv4 loopback
-        // and private addresses written as mapped IPv6 addresses.
         Some(Host::Ipv6(ip)) => ip.to_ipv4_mapped().is_none_or(|mapped| {
             Url::parse(&format!("http://{mapped}/"))
                 .ok()
@@ -153,7 +131,6 @@ fn public_host(url: &Url) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use image::Rgb;
 
     #[test]
     fn qr_has_integer_modules_and_keeps_the_quiet_zone_clear() {
@@ -162,18 +139,22 @@ mod tests {
         assert!(qr.module_pixels >= MIN_MODULE_PIXELS);
         assert_eq!(qr.size(), (qr.modules + 8) * qr.module_pixels);
         let offset = 7;
-        let background = Rgb([30, 40, 50]);
-        let mut canvas =
-            RgbImage::from_pixel(qr.size() + offset * 2, qr.size() + offset * 2, background);
+        let background = CanvasColor::rgb(30, 40, 50);
+        let side = qr.size() + offset * 2;
+        let mut canvas = Canvas::new(side, side, background).unwrap();
         qr.draw(&mut canvas, offset, offset, Theme::Poster);
+        let rgba = canvas.to_rgba8();
         let margin = QUIET_ZONE_MODULES * qr.module_pixels;
-        for (x, y, pixel) in canvas.enumerate_pixels() {
-            if x < offset + margin
-                || y < offset + margin
-                || x >= offset + qr.size() - margin
-                || y >= offset + qr.size() - margin
-            {
-                assert_eq!(*pixel, background);
+        for y in 0..side {
+            for x in 0..side {
+                if x < offset + margin
+                    || y < offset + margin
+                    || x >= offset + qr.size() - margin
+                    || y >= offset + qr.size() - margin
+                {
+                    let idx = (y as usize * side as usize + x as usize) * 4;
+                    assert_eq!(&rgba[idx..idx + 4], &background.to_rgba());
+                }
             }
         }
     }

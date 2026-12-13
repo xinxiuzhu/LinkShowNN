@@ -29,9 +29,9 @@ harness = false
 
 [dependencies]
 nuono-plugin = { git = "https://github.com/xinxiuzhu/nuono.git", branch = "main", features = ["image"] }
+nuono-canvas = { git = "https://github.com/xinxiuzhu/nuono.git", branch = "main", features = ["png", "jpeg", "webp", "gif", "text", "blur", "svg"] }
 anyhow = "1"
 aes = "0.8"
-ab_glyph = "0.2"
 async-trait = "0.1"
 base64 = "0.22"
 bpi-rs = { version = "0.3.1", default-features = false, features = ["article", "bangumi", "dynamic", "fav", "live", "login", "opus", "video"] }
@@ -39,12 +39,9 @@ futures-util = "0.3"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 cipher = { version = "0.4", features = ["block-padding"] }
 hmac = "0.13"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 md5 = "0.8"
 qrcode = { version = "0.14.1", default-features = false }
 regex = "1.10"
-resvg = { version = "0.46", default-features = false }
-rustybuzz = "=0.20.1"
 reqwest = { version = "0.13", features = ["cookies", "form", "json", "query", "stream"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

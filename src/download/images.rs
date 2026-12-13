@@ -729,10 +729,9 @@ mod tests {
 
     #[tokio::test]
     async fn gallery_fetches_only_eight_originals_and_excludes_decorative_media() {
-        use ::image::ImageEncoder;
-        let mut png = Vec::new();
-        ::image::codecs::png::PngEncoder::new(&mut png)
-            .write_image(&[255, 0, 0], 1, 1, ::image::ColorType::Rgb8.into())
+        let png = nuono_canvas::Canvas::new(1, 1, nuono_canvas::Color::rgb(255, 0, 0))
+            .unwrap()
+            .encode_png()
             .unwrap();
         let response = |body: &[u8]| {
             let mut encoded = format!(

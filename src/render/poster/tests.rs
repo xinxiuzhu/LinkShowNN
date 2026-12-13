@@ -3,13 +3,13 @@ use super::*;
 use crate::render::icons::{StatKind, statistics};
 use crate::render::{
     format::{compact_count, count_text},
-    image::{ImageInfo, encode_png},
+    image::{ImageInfo, solid_png},
     limits::MAX_HEIGHT,
     text::{FONT, clip_font, width, wrap_font},
 };
 use crate::resolver::card::{CardComment, CardLiveDetails, CardMetadata};
 use crate::resolver::{CardPoster, CardPublicDetails, Platform};
-use ::image::metadata::Orientation;
+use nuono_canvas::{Canvas, Color as CanvasColor, Image};
 
 fn comment(id: u64, text: &str) -> CardComment {
     CardComment {
@@ -36,14 +36,8 @@ fn fixture(poster: CardPoster) -> (Card, HashMap<String, Vec<u8>>) {
         })
         .image("cover");
     let assets = HashMap::from([
-        (
-            "cover".into(),
-            encode_png(&RgbImage::from_pixel(160, 90, Rgb([20, 170, 240]))).unwrap(),
-        ),
-        (
-            "avatar".into(),
-            encode_png(&RgbImage::from_pixel(20, 20, Rgb([250, 20, 20]))).unwrap(),
-        ),
+        ("cover".into(), solid_png(160, 90, [20, 170, 240])),
+        ("avatar".into(), solid_png(20, 20, [250, 20, 20])),
     ]);
     (card, assets)
 }
@@ -55,16 +49,16 @@ fn poster_uses_video_cover_not_avatar_and_has_transparent_corners() {
         ..Default::default()
     });
     let png = crate::render::compose(&card, &assets).unwrap();
-    let output = ::image::load_from_memory(&png).unwrap().into_rgba8();
+    let output = Image::decode(&png).unwrap();
     assert_eq!(output.width(), 800);
     assert!(output.height() <= MAX_HEIGHT);
-    assert_eq!(output.get_pixel(0, 0)[3], 0);
-    assert_eq!(output.get_pixel(799, output.height() - 1)[3], 0);
-    let cover = output.get_pixel(400, 100);
-    assert!(cover[2] > cover[0] * 3, "top must use the blue video cover");
+    assert_eq!(output.pixel(0, 0).unwrap().a, 0);
+    assert_eq!(output.pixel(799, output.height() - 1).unwrap().a, 0);
+    let cover = output.pixel(400, 100).unwrap();
+    assert!(cover.b > cover.r * 3, "top must use the blue video cover");
     let plan = layout(&card, image_info(&assets["cover"]).unwrap()).unwrap();
-    let avatar = output.get_pixel(MARGIN + 48, plan.author_y + 48);
-    assert!(avatar[0] > avatar[2] * 3, "author must use the red avatar");
+    let avatar = output.pixel(MARGIN + 48, plan.author_y + 48).unwrap();
+    assert!(avatar.r > avatar.b * 3, "author must use the red avatar");
 }
 
 #[test]
@@ -107,10 +101,7 @@ fn check_music_album_poster(platform: Platform, source: &str, original: &str, pr
     }
     .card()
     .with_original_url(original);
-    let assets = HashMap::from([(
-        cover_url.into(),
-        encode_png(&RgbImage::from_pixel(160, 160, Rgb([24, 170, 240]))).unwrap(),
-    )]);
+    let assets = HashMap::from([(cover_url.into(), solid_png(160, 160, [24, 170, 240]))]);
 
     let metadata = card.metadata();
     let poster = metadata
@@ -141,29 +132,22 @@ fn check_music_album_poster(platform: Platform, source: &str, original: &str, pr
     );
 
     let png = crate::render::compose(&card, &assets).unwrap();
-    let output = ::image::load_from_memory(&png).unwrap().into_rgba8();
+    let output = Image::decode(&png).unwrap();
     assert_eq!(output.width(), WIDTH);
     assert_eq!(output.height(), plan.height);
     assert!(output.height() <= MAX_HEIGHT);
-    assert_eq!(output.get_pixel(0, 0)[3], 0);
-    assert_eq!(output.get_pixel(WIDTH - 1, output.height() - 1)[3], 0);
-    let top = output.get_pixel(WIDTH / 2, 120);
-    let bottom = output.get_pixel(WIDTH / 2, output.height() - 90);
-    assert_eq!(top[3], 255);
+    assert_eq!(output.pixel(0, 0).unwrap().a, 0);
+    assert_eq!(output.pixel(WIDTH - 1, output.height() - 1).unwrap().a, 0);
+    let top = output.pixel(WIDTH / 2, 120).unwrap();
+    let bottom = output.pixel(WIDTH / 2, output.height() - 90).unwrap();
+    assert_eq!(top.a, 255);
     assert!(
-        u32::from(top[2]) > u32::from(top[0]) * 3,
+        u32::from(top.b) > u32::from(top.r) * 3,
         "album cover stays blue"
     );
     assert!(
-        top.0[..3]
-            .iter()
-            .map(|channel| u32::from(*channel))
-            .sum::<u32>()
-            > bottom.0[..3]
-                .iter()
-                .map(|channel| u32::from(*channel))
-                .sum::<u32>()
-                * 2,
+        u32::from(top.r) + u32::from(top.g) + u32::from(top.b)
+            > (u32::from(bottom.r) + u32::from(bottom.g) + u32::from(bottom.b)) * 2,
         "the lower poster must fade to a darker background"
     );
 
@@ -179,11 +163,13 @@ fn check_music_album_poster(platform: Platform, source: &str, original: &str, pr
     let qr_x = WIDTH - MARGIN - qr.size();
     for y in 0..modules {
         for x in 0..modules {
-            let pixel = output.get_pixel(
-                qr_x + (x + 4) * module_pixels + module_pixels / 2,
-                plan.author_y + (y + 4) * module_pixels + module_pixels / 2,
-            );
-            let is_ink = pixel.0[..3].iter().all(|channel| *channel > 180);
+            let pixel = output
+                .pixel(
+                    qr_x + (x + 4) * module_pixels + module_pixels / 2,
+                    plan.author_y + (y + 4) * module_pixels + module_pixels / 2,
+                )
+                .unwrap();
+            let is_ink = pixel.r > 180 && pixel.g > 180 && pixel.b > 180;
             assert_eq!(
                 is_ink,
                 expected[(x as usize, y as usize)] == Color::Dark,
@@ -239,8 +225,9 @@ fn original_link_qr_keeps_author_and_comment_areas_separate() {
     assert!(author_x + text_width(plan.author_id.as_ref().unwrap(), 26.0).ceil() as u32 + 24 <= x);
     assert!(plan.comments_y >= plan.author_y + qr.size() + 30 + 48);
     let png = render(&card, &assets).unwrap();
-    let pixels = ::image::load_from_memory(&png).unwrap().into_rgb8();
-    assert_ne!(pixels.get_pixel(x, plan.author_y).0, [255; 3]);
+    let pixels = Image::decode(&png).unwrap();
+    let corner = pixels.pixel(x, plan.author_y).unwrap();
+    assert_ne!([corner.r, corner.g, corner.b], [255; 3]);
     if let Some(directory) = std::env::var_os("NUONO_CARD_PREVIEW_DIR") {
         std::fs::create_dir_all(&directory).unwrap();
         std::fs::write(
@@ -315,10 +302,7 @@ fn abbreviated_web_counts_render_without_inventing_exact_numbers() {
     );
     assert!(plan.author_y >= plan.stats_y + ICON_SIZE + 7 + 22 + 32);
     let png = crate::render::compose(&card, &assets).unwrap();
-    assert_eq!(
-        ::image::load_from_memory(&png).unwrap().height(),
-        plan.height
-    );
+    assert_eq!(Image::decode(&png).unwrap().height(), plan.height);
     if let Some(directory) = std::env::var_os("NUONO_CARD_PREVIEW_DIR") {
         std::fs::create_dir_all(&directory).unwrap();
         std::fs::write(
@@ -361,10 +345,7 @@ fn xiaohongshu_uses_likes_comments_favorites_shares_and_shared_comment_layout() 
     assert!(!plan.details.join(" ").contains("评论"));
     assert_eq!(plan.comments.len(), 1);
     let png = crate::render::compose(&card, &assets).unwrap();
-    assert_eq!(
-        ::image::load_from_memory(&png).unwrap().height(),
-        plan.height
-    );
+    assert_eq!(Image::decode(&png).unwrap().height(), plan.height);
 }
 
 #[test]
@@ -523,12 +504,14 @@ fn live_poster_uses_status_popularity_area_and_anchor_without_video_statistics()
     assert_eq!(plan.author, "贪玩の月饼");
     assert_eq!(plan.author_id.as_deref(), Some("UID: 387528955"));
     let png = crate::render::compose(&card, &assets).unwrap();
-    let output = ::image::load_from_memory(&png).unwrap().into_rgba8();
-    let avatar = output.get_pixel(
-        MARGIN + POSTER_AVATAR / 2,
-        plan.author_y + POSTER_AVATAR / 2,
-    );
-    assert!(avatar[0] > avatar[2] * 3);
+    let output = Image::decode(&png).unwrap();
+    let avatar = output
+        .pixel(
+            MARGIN + POSTER_AVATAR / 2,
+            plan.author_y + POSTER_AVATAR / 2,
+        )
+        .unwrap();
+    assert!(avatar.r > avatar.b * 3);
     assert!(output.height() <= MAX_HEIGHT);
 }
 
@@ -614,10 +597,7 @@ fn public_author_counts_and_search_are_optional_and_keep_comments_below_them() {
     assert!(plan.comments[0].y > plan.comments_y);
     assert!(plan.height <= MAX_HEIGHT);
     let png = crate::render::compose(&card, &assets).unwrap();
-    assert_eq!(
-        ::image::load_from_memory(&png).unwrap().height(),
-        plan.height
-    );
+    assert_eq!(Image::decode(&png).unwrap().height(), plan.height);
 
     let mut metadata = card.metadata().clone();
     metadata.public_details = CardPublicDetails {
@@ -656,7 +636,6 @@ fn public_details_are_bounded_without_losing_all_comment_rows() {
         ImageInfo {
             width: 90,
             height: 160,
-            orientation: Orientation::NoTransforms,
         },
     )
     .unwrap();
@@ -678,21 +657,28 @@ fn portrait_cover_is_contained_and_exif_rotation_changes_its_layout() {
     let portrait = ImageInfo {
         width: 90,
         height: 160,
-        orientation: Orientation::NoTransforms,
     };
     let plan = layout(&card, portrait).unwrap();
     assert_eq!(plan.cover_height, 1400);
     assert!(plan.cover_width <= WIDTH);
     assert!((plan.cover_width as f32 / plan.cover_height as f32 - 90.0 / 160.0).abs() < 0.001);
     assert!(plan.title_y > plan.cover_height);
-    let landscape = layout(
-        &card,
-        ImageInfo {
-            orientation: Orientation::Rotate90,
-            ..portrait
-        },
-    )
-    .unwrap();
+
+    let mut rotated_jpeg = Canvas::new(90, 160, CanvasColor::rgb(20, 170, 240))
+        .unwrap()
+        .into_image()
+        .encode_jpeg(85, CanvasColor::BLACK)
+        .unwrap();
+    let exif = [
+        b'E', b'x', b'i', b'f', 0, 0, b'I', b'I', 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 1, 3, 0, 1, 0, 0,
+        0, 6, 0, 0, 0, 0, 0, 0, 0,
+    ];
+    let mut marker = vec![0xff, 0xe1];
+    marker.extend_from_slice(&((exif.len() + 2) as u16).to_be_bytes());
+    marker.extend_from_slice(&exif);
+    rotated_jpeg.splice(2..2, marker);
+
+    let landscape = layout(&card, image_info(&rotated_jpeg).unwrap()).unwrap();
     assert_eq!((landscape.cover_width, landscape.cover_height), (800, 450));
 }
 
@@ -835,30 +821,26 @@ fn bilibili_2048_avatar_uses_a_cdn_thumbnail_within_the_existing_pixel_limit() {
     metadata.author = Some("WayZ-".into());
     metadata.avatar_url = Some(source.into());
     let original = card.with_metadata(metadata.clone());
-    let color = Rgb([230, 20, 25]);
-    assets.insert(
-        source.into(),
-        encode_png(&RgbImage::from_pixel(2048, 2048, color)).unwrap(),
-    );
+    let color = [230, 20, 25];
+    assets.insert(source.into(), solid_png(2048, 2048, color));
     let plan = layout(&original, image_info(&assets["cover"]).unwrap()).unwrap();
     let x = MARGIN + POSTER_AVATAR / 2;
     let y = plan.author_y + POSTER_AVATAR / 2;
-    let before = ::image::load_from_memory(&render(&original, &assets).unwrap())
-        .unwrap()
-        .into_rgb8();
-    assert_ne!(*before.get_pixel(x, y), color, "大原图仍受现有像素上限约束");
+    let before = Image::decode(&render(&original, &assets).unwrap()).unwrap();
+    let before_pixel = before.pixel(x, y).unwrap();
+    assert_ne!(
+        [before_pixel.r, before_pixel.g, before_pixel.b],
+        color,
+        "大原图仍受现有像素上限约束"
+    );
 
     metadata.avatar_url = Some(thumbnail.clone());
     let bounded = original.with_metadata(metadata);
-    assets.insert(
-        thumbnail,
-        encode_png(&RgbImage::from_pixel(256, 256, color)).unwrap(),
-    );
-    let after = ::image::load_from_memory(&render(&bounded, &assets).unwrap())
-        .unwrap()
-        .into_rgb8();
+    assets.insert(thumbnail, solid_png(256, 256, color));
+    let after = Image::decode(&render(&bounded, &assets).unwrap()).unwrap();
+    let after_pixel = after.pixel(x, y).unwrap();
     assert_eq!(
-        *after.get_pixel(x, y),
+        [after_pixel.r, after_pixel.g, after_pixel.b],
         color,
         "缩略图必须替代昵称首字母占位"
     );
@@ -878,10 +860,7 @@ fn comments_append_below_author_and_optional_avatars_do_not_break_poster() {
     ];
     metadata.comments[2].like_count = 0;
     let card = card.with_metadata(metadata);
-    assets.insert(
-        "comment-avatar-1".into(),
-        encode_png(&RgbImage::from_pixel(20, 20, Rgb([10, 240, 20]))).unwrap(),
-    );
+    assets.insert("comment-avatar-1".into(), solid_png(20, 20, [10, 240, 20]));
     assets.insert("comment-avatar-2".into(), vec![1, 2, 3]);
     let plan = layout(&card, image_info(&assets["cover"]).unwrap()).unwrap();
     assert_eq!(plan.comments.len(), 3);
@@ -892,13 +871,15 @@ fn comments_append_below_author_and_optional_avatars_do_not_break_poster() {
     assert!(plan.comments[0].y > plan.comments_y);
     assert!(plan.height > original_plan.height);
     let png = crate::render::compose(&card, &assets).unwrap();
-    let output = ::image::load_from_memory(&png).unwrap().into_rgba8();
-    let avatar = output.get_pixel(
-        MARGIN + COMMENT_AVATAR / 2,
-        plan.comments[0].y + COMMENT_AVATAR / 2,
-    );
+    let output = Image::decode(&png).unwrap();
+    let avatar = output
+        .pixel(
+            MARGIN + COMMENT_AVATAR / 2,
+            plan.comments[0].y + COMMENT_AVATAR / 2,
+        )
+        .unwrap();
     assert!(
-        avatar[1] > 200 && avatar[0] < 30,
+        avatar.g > 200 && avatar.r < 30,
         "comment uses its own avatar"
     );
     assert_eq!(output.height(), plan.height);
@@ -933,7 +914,6 @@ fn long_comments_fit_three_lines_and_keep_footer_inside_tall_poster() {
         ImageInfo {
             width: 90,
             height: 160,
-            orientation: Orientation::NoTransforms,
         },
     )
     .unwrap();
@@ -969,14 +949,8 @@ fn inline_emotes_and_pictures_keep_all_three_comments_within_canvas() {
         content_id: Some("稿件编号".repeat(100)),
         ..Default::default()
     });
-    assets.insert(
-        "emote".into(),
-        encode_png(&RgbImage::from_pixel(100, 100, Rgb([20, 240, 30]))).unwrap(),
-    );
-    assets.insert(
-        "picture".into(),
-        encode_png(&RgbImage::from_pixel(400, 300, Rgb([20, 30, 240]))).unwrap(),
-    );
+    assets.insert("emote".into(), solid_png(100, 100, [20, 240, 30]));
+    assets.insert("picture".into(), solid_png(400, 300, [20, 30, 240]));
     let mut metadata = card.metadata().clone();
     metadata.comments = (1..=3)
         .map(|id| CardComment {
@@ -996,7 +970,6 @@ fn inline_emotes_and_pictures_keep_all_three_comments_within_canvas() {
         ImageInfo {
             width: 90,
             height: 160,
-            orientation: Orientation::NoTransforms,
         },
         media,
     )
@@ -1028,10 +1001,7 @@ fn picture_only_comment_and_failed_picture_are_visible() {
         ..comment(1, "")
     }];
     let card = card.with_metadata(metadata);
-    assets.insert(
-        "comment-picture".into(),
-        encode_png(&RgbImage::from_pixel(100, 80, Rgb([20, 240, 30]))).unwrap(),
-    );
+    assets.insert("comment-picture".into(), solid_png(100, 80, [20, 240, 30]));
     for valid in [true, false] {
         if !valid {
             assets.insert("comment-picture".into(), vec![1, 2, 3]);

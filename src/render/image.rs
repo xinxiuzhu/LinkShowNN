@@ -1,28 +1,21 @@
-//! Bounded image inspection, EXIF-aware thumbnails and PNG output.
+//! 有界图片头解析、EXIF 自动扶正、SIMD 缩略图与统一卡片输出编码。
 
-use super::drawing::rounded_coverage;
+use anyhow::{Context, Result, anyhow, ensure};
+#[cfg(test)]
+use nuono_canvas::Color;
+use nuono_canvas::{Canvas, CanvasError, DecodeLimits, Image, Radius, ResizeFilter};
+
 use super::limits::{MAX_DIMENSION, MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS, MAX_PNG_BYTES};
-use ::image::{
-    DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, RgbImage, imageops::FilterType,
-    metadata::Orientation,
-};
-use anyhow::{Context, Result, ensure};
-use std::io::Cursor;
 
 #[derive(Clone, Copy)]
 pub(super) struct ImageInfo {
     pub(super) width: u32,
     pub(super) height: u32,
-    pub(super) orientation: Orientation,
 }
 
 impl ImageInfo {
     pub(super) fn display_dimensions(self) -> (u32, u32) {
-        if swaps_axes(self.orientation) {
-            (self.height, self.width)
-        } else {
-            (self.width, self.height)
-        }
+        (self.width, self.height)
     }
 }
 
@@ -35,96 +28,65 @@ pub(super) fn fit(width: u32, height: u32, max_width: u32, max_height: u32) -> (
     )
 }
 
-pub(super) fn reader(bytes: &[u8]) -> Result<ImageReader<Cursor<&[u8]>>> {
-    ensure!(
-        bytes.len() <= MAX_IMAGE_BYTES,
-        "card image exceeds byte limit"
-    );
-    let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
-    ensure!(
-        matches!(
-            reader.format(),
-            Some(ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::WebP | ImageFormat::Gif)
-        ),
-        "unsupported card image format"
-    );
-    let mut limits = Limits::default();
-    limits.max_image_width = Some(MAX_DIMENSION);
-    limits.max_image_height = Some(MAX_DIMENSION);
-    limits.max_alloc = Some(128 * 1024 * 1024);
-    reader.limits(limits);
-    Ok(reader)
+fn card_decode_limits() -> DecodeLimits {
+    DecodeLimits::new()
+        .max_bytes(MAX_IMAGE_BYTES)
+        .max_dimensions(MAX_DIMENSION, MAX_DIMENSION)
+        .max_pixels(MAX_IMAGE_PIXELS)
+        .max_alloc(128 * 1024 * 1024)
 }
 
+fn map_canvas_error(err: CanvasError, fallback: &'static str) -> anyhow::Error {
+    match err {
+        CanvasError::ImageTooLarge { .. } => anyhow!("card image exceeds byte limit"),
+        CanvasError::PixelLimitExceeded { .. } => anyhow!("card image exceeds pixel limit"),
+        CanvasError::UnsupportedFormat(_) => anyhow!("unsupported card image format"),
+        other => anyhow!(other).context(fallback),
+    }
+}
+
+#[cfg(test)]
 pub(super) fn dimensions(bytes: &[u8]) -> Result<(u32, u32)> {
     Ok(image_info(bytes)?.display_dimensions())
 }
 
 pub(super) fn image_info(bytes: &[u8]) -> Result<ImageInfo> {
-    let mut decoder = reader(bytes)?
-        .into_decoder()
-        .context("invalid card image header")?;
-    let (width, height) = decoder.dimensions();
-    ensure!(width > 0 && height > 0, "empty card image");
-    ensure!(
-        u64::from(width) * u64::from(height) <= MAX_IMAGE_PIXELS,
-        "card image exceeds pixel limit"
-    );
-    let orientation = decoder
-        .orientation()
-        .context("invalid card image orientation")?;
+    let info = Image::inspect(bytes, card_decode_limits())
+        .map_err(|err| map_canvas_error(err, "invalid card image header"))?;
     Ok(ImageInfo {
-        width,
-        height,
-        orientation,
+        width: info.width,
+        height: info.height,
     })
 }
 
-pub(super) fn decode(bytes: &[u8]) -> Result<DynamicImage> {
-    // Keep the area check in this function too: avatars do not pass through
-    // the main-picture layout preflight.
-    dimensions(bytes)?;
-    reader(bytes)?.decode().context("invalid card image data")
+/// 校验格式与像素上限并解码为已按 EXIF 方向扶正的 `nuono-canvas` 位图。
+pub(super) fn decode(bytes: &[u8]) -> Result<Image> {
+    Image::decode_with_limits(bytes, card_decode_limits())
+        .map_err(|err| map_canvas_error(err, "invalid card image data"))
 }
 
-fn swaps_axes(orientation: Orientation) -> bool {
-    matches!(
-        orientation,
-        Orientation::Rotate90
-            | Orientation::Rotate270
-            | Orientation::Rotate90FlipH
-            | Orientation::Rotate270FlipH
-    )
-}
-
-pub(super) fn oriented_thumbnail(
-    image: &DynamicImage,
-    orientation: Orientation,
-    width: u32,
-    height: u32,
-) -> DynamicImage {
-    let (raw_width, raw_height) = if swaps_axes(orientation) {
-        (height, width)
-    } else {
-        (width, height)
-    };
-    let mut thumbnail = image.resize_exact(raw_width, raw_height, FilterType::Triangle);
-    // Apply EXIF after reducing the image, so 90-degree rotations allocate at
-    // most a thumbnail-sized buffer rather than another full-resolution image.
-    thumbnail.apply_orientation(orientation);
-    thumbnail
+/// 将已按 EXIF 扶正的位图用 SIMD 缩放到目标尺寸。
+pub(super) fn thumbnail_exact(image: &Image, width: u32, height: u32) -> Result<Image> {
+    image
+        .resize_exact(width, height, ResizeFilter::Bilinear)
+        .context("card image resize failed")
 }
 
 #[cfg(test)]
-pub(super) fn encode_png(canvas: &RgbImage) -> Result<Vec<u8>> {
-    encode_card(
-        &DynamicImage::ImageRgb8(canvas.clone()),
-        &nuono_plugin::ImageOutputSettings::default(),
-    )
+pub(super) fn encode_png(image: &Image) -> Result<Vec<u8>> {
+    encode_card(image, &nuono_plugin::ImageOutputSettings::default())
+}
+
+#[cfg(test)]
+pub(super) fn solid_png(width: u32, height: u32, rgb: [u8; 3]) -> Vec<u8> {
+    Canvas::new(width, height, Color::from(rgb))
+        .expect("solid test canvas dimensions must be valid")
+        .encode_png()
+        .expect("solid test png encoding must succeed")
 }
 
 pub(super) fn encode_card(
-    image: &DynamicImage,
+    image: &Image,
     settings: &nuono_plugin::ImageOutputSettings,
 ) -> Result<Vec<u8>> {
     let output = nuono_plugin::image_output::encode(image, settings)?;
@@ -136,14 +98,9 @@ pub(super) fn encode_card(
 }
 
 pub(super) fn rounded_card(
-    canvas: RgbImage,
+    mut canvas: Canvas,
     settings: &nuono_plugin::ImageOutputSettings,
 ) -> Result<Vec<u8>> {
-    let mut canvas = DynamicImage::ImageRgb8(canvas).into_rgba8();
-    let radius = 42.0f32;
-    let dimensions = canvas.dimensions();
-    for (x, y, pixel) in canvas.enumerate_pixels_mut() {
-        pixel[3] = (rounded_coverage((x, y), dimensions, radius) * 255.0).round() as u8;
-    }
-    encode_card(&DynamicImage::ImageRgba8(canvas), settings)
+    canvas.round_corners(Radius::uniform(42.0));
+    encode_card(&canvas.into_image(), settings)
 }

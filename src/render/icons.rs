@@ -1,12 +1,14 @@
-//! Bundled statistics icons shared by poster and gallery layouts.
+//! 海报与图集布局共用的内嵌统计 SVG 图标，基于 `nuono-canvas` 光栅化与着染。
 
 pub(super) const ICON_SIZE: u32 = 42;
 const COMMENT_LIKE_SIZE: u32 = 16;
 const ICON: [u8; 3] = [180, 183, 190];
-use crate::render::drawing::blend;
-use crate::resolver::{CardPoster, Platform};
-use ::image::{RgbImage, imageops::FilterType};
+
 use std::sync::LazyLock;
+
+use nuono_canvas::{Canvas, Color, SvgIcon};
+
+use crate::resolver::{CardPoster, Platform};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum StatKind {
@@ -33,15 +35,15 @@ impl StatKind {
     }
 }
 
-// These trusted, bundled SVGs are parsed once. Keep their curves and even-odd
-// cutouts intact; only use alpha so the poster controls the monochrome tint.
-static STAT_ICONS: LazyLock<[resvg::tiny_skia::Pixmap; 5]> = LazyLock::new(|| {
+const LIKE_SVG: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/assets/icons/bilibili/like.svg"
+));
+
+// 内嵌可信 SVG 仅解析一次，按可见边界居中归一化，绘制时再按主题色单色着染。
+static STAT_ICONS: LazyLock<[SvgIcon; 5]> = LazyLock::new(|| {
     [
-        include_bytes!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/assets/icons/bilibili/like.svg"
-        ))
-        .as_slice(),
+        LIKE_SVG,
         include_bytes!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/assets/icons/bilibili/coin.svg"
@@ -64,40 +66,22 @@ static STAT_ICONS: LazyLock<[resvg::tiny_skia::Pixmap; 5]> = LazyLock::new(|| {
         .as_slice(),
     ]
     .map(|svg| {
-        let tree = resvg::usvg::Tree::from_data(svg, &resvg::usvg::Options::default())
-            .expect("bundled statistic icon must be a valid SVG");
-        let bounds = tree.root().abs_bounding_box();
-        // Normalize visible bounds rather than viewBox: the original like icon
-        // uses 36 units while the others use 28, with different internal padding.
-        let scale = (ICON_SIZE - 2) as f32 / bounds.width().max(bounds.height());
-        let x = (ICON_SIZE as f32 - bounds.width() * scale) / 2.0 - bounds.x() * scale;
-        let y = (ICON_SIZE as f32 - bounds.height() * scale) / 2.0 - bounds.y() * scale;
-        let transform = resvg::tiny_skia::Transform::from_row(scale, 0.0, 0.0, scale, x, y);
-        let mut pixmap = resvg::tiny_skia::Pixmap::new(ICON_SIZE, ICON_SIZE)
-            .expect("fixed icon dimensions must be valid");
-        resvg::render(&tree, transform, &mut pixmap.as_mut());
-        pixmap
+        SvgIcon::from_bytes_padded(svg, ICON_SIZE, ICON_SIZE, 1.0)
+            .expect("内嵌统计 SVG 图标必须有效")
     })
 });
 
-pub(super) static COMMENT_LIKE_ICON: LazyLock<::image::RgbaImage> = LazyLock::new(|| {
-    let original =
-        ::image::RgbaImage::from_raw(ICON_SIZE, ICON_SIZE, STAT_ICONS[0].data().to_vec())
-            .expect("bundled statistic icon has fixed RGBA dimensions");
-    ::image::imageops::resize(
-        &original,
-        COMMENT_LIKE_SIZE,
-        COMMENT_LIKE_SIZE,
-        FilterType::Lanczos3,
-    )
+pub(super) static COMMENT_LIKE_ICON: LazyLock<SvgIcon> = LazyLock::new(|| {
+    SvgIcon::from_bytes_padded(LIKE_SVG, COMMENT_LIKE_SIZE, COMMENT_LIKE_SIZE, 0.5)
+        .expect("内嵌评论点赞 SVG 图标必须有效")
 });
 
-pub(super) fn draw_stat_icon(canvas: &mut RgbImage, kind: StatKind, x: u32, y: u32) {
+pub(super) fn draw_stat_icon(canvas: &mut Canvas, kind: StatKind, x: u32, y: u32) {
     draw_stat_icon_with_color(canvas, kind, x, y, ICON);
 }
 
 pub(super) fn draw_stat_icon_with_color(
-    canvas: &mut RgbImage,
+    canvas: &mut Canvas,
     kind: StatKind,
     x: u32,
     y: u32,
@@ -110,18 +94,10 @@ pub(super) fn draw_stat_icon_with_color(
         StatKind::Share | StatKind::Repost => 3,
         StatKind::Comment | StatKind::Reply => 4,
     };
-    for (offset, pixel) in STAT_ICONS[index].pixels().iter().enumerate() {
-        blend(
-            canvas,
-            x + offset as u32 % ICON_SIZE,
-            y + offset as u32 / ICON_SIZE,
-            color,
-            f32::from(pixel.alpha()) / 255.0,
-        );
-    }
+    canvas.paste_svg_tinted(&STAT_ICONS[index], x as i32, y as i32, Color::from(color));
 }
 
-/// Unknown statistics are omitted; rounded public labels keep their original text.
+/// 未知统计项不显示；已格式化的公开文本保留原样。
 pub(super) fn uses_comment_stat(platform: Option<Platform>) -> bool {
     matches!(
         platform,

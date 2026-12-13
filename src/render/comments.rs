@@ -36,13 +36,13 @@ impl Palette {
 }
 
 use crate::render::{
-    drawing::{blend, circle},
-    image::{decode, fit, image_info, oriented_thumbnail},
+    drawing::circle,
+    image::{decode, fit, image_info, thumbnail_exact},
     limits::{MAX_AVATAR_PIXELS, MAX_TEXT_CHARS, WIDTH},
     text::{self, avatar_initial, draw_text, text_width},
 };
 use crate::resolver::CardComment;
-use ::image::{DynamicImage, RgbImage, imageops::FilterType};
+use nuono_canvas::{Canvas, Color, FitMode, Image, Rect, ResizeFilter};
 use std::collections::HashMap;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -64,12 +64,12 @@ const MIN_PICTURE_AREA: u32 = PICTURE_GAP + PICTURE_NOTE_HEIGHT;
 #[derive(Default)]
 pub(super) struct Media {
     emotes: HashMap<String, EmoteImage>,
-    pictures: HashMap<String, ::image::RgbaImage>,
+    pictures: HashMap<String, Image>,
 }
 
 struct EmoteImage {
-    small: ::image::RgbaImage,
-    large: ::image::RgbaImage,
+    small: Image,
+    large: Image,
 }
 
 impl Media {
@@ -93,9 +93,14 @@ impl Media {
                     LARGE_EMOTE,
                     LARGE_EMOTE,
                 ) {
-                    let small = DynamicImage::ImageRgba8(large.clone())
-                        .resize(SMALL_EMOTE, SMALL_EMOTE, FilterType::Lanczos3)
-                        .into_rgba8();
+                    let Ok(small) = large.resize_fit(
+                        SMALL_EMOTE,
+                        SMALL_EMOTE,
+                        FitMode::Contain,
+                        ResizeFilter::Lanczos3,
+                    ) else {
+                        continue;
+                    };
                     result
                         .emotes
                         .insert(emote.url.clone(), EmoteImage { small, large });
@@ -128,19 +133,18 @@ fn thumbnail(
     used_pixels: &mut u64,
     width: u32,
     height: u32,
-) -> Option<::image::RgbaImage> {
+) -> Option<Image> {
     let bytes = bytes?;
     let info = image_info(bytes).ok()?;
     let pixels = u64::from(info.width) * u64::from(info.height);
     if pixels > max_pixels || pixels > total_limit.saturating_sub(*used_pixels) {
         return None;
     }
-    // Count attempted decodes too, so invalid bodies cannot evade the work cap.
     *used_pixels += pixels;
     let original = decode(bytes).ok()?;
     let (source_width, source_height) = info.display_dimensions();
     let (width, height) = fit(source_width, source_height, width, height);
-    Some(oriented_thumbnail(&original, info.orientation, width, height).into_rgba8())
+    thumbnail_exact(&original, width, height).ok()
 }
 
 #[derive(Clone, Debug)]
@@ -194,7 +198,7 @@ impl Line {
 }
 
 struct Picture {
-    image: ::image::RgbaImage,
+    image: Image,
     x: u32,
 }
 
@@ -284,13 +288,17 @@ impl Body {
         let mut x = 0;
         let mut height = 0;
         for picture in &mut self.pictures {
-            let small = DynamicImage::ImageRgba8(std::mem::take(&mut picture.image))
-                .resize(max_width, max_height.max(1), FilterType::Lanczos3)
-                .into_rgba8();
-            picture.x = x;
-            x += small.width() + PICTURE_GAP;
-            height = height.max(small.height());
-            picture.image = small;
+            if let Ok(small) = picture.image.resize_fit(
+                max_width,
+                max_height.max(1),
+                FitMode::Contain,
+                ResizeFilter::Lanczos3,
+            ) {
+                picture.x = x;
+                x += small.width() + PICTURE_GAP;
+                height = height.max(small.height());
+                picture.image = small;
+            }
         }
         self.picture_note = missing_note;
         self.picture_area = PICTURE_GAP + height + note_height;
@@ -298,7 +306,7 @@ impl Body {
 
     pub(super) fn draw(
         &self,
-        canvas: &mut RgbImage,
+        canvas: &mut Canvas,
         media: &Media,
         x: u32,
         y: u32,
@@ -330,11 +338,10 @@ impl Body {
                             } else {
                                 &emote.small
                             };
-                            draw_image(
-                                canvas,
+                            canvas.paste(
                                 image,
-                                x + pen.round() as u32 + (size - image.width()) / 2,
-                                line_y + (line.height - image.height()) / 2,
+                                (x + pen.round() as u32 + (size - image.width()) / 2) as i32,
+                                (line_y + (line.height - image.height()) / 2) as i32,
                             );
                         }
                         pen += (size + EMOTE_GAP) as f32;
@@ -356,7 +363,7 @@ impl Body {
         let picture_y = line_y + PICTURE_GAP;
         let mut picture_height = 0;
         for picture in &self.pictures {
-            draw_image(canvas, &picture.image, x + picture.x, picture_y);
+            canvas.paste(&picture.image, (x + picture.x) as i32, picture_y as i32);
             picture_height = picture_height.max(picture.image.height());
         }
         if let Some(note) = &self.picture_note {
@@ -369,18 +376,6 @@ impl Body {
                 palette.secondary,
             );
         }
-    }
-}
-
-fn draw_image(canvas: &mut RgbImage, image: &::image::RgbaImage, x: u32, y: u32) {
-    for (image_x, image_y, pixel) in image.enumerate_pixels() {
-        blend(
-            canvas,
-            x + image_x,
-            y + image_y,
-            [pixel[0], pixel[1], pixel[2]],
-            f32::from(pixel[3]) / 255.0,
-        );
     }
 }
 
@@ -607,7 +602,7 @@ pub(super) fn layout(
 }
 
 pub(super) fn draw(
-    canvas: &mut RgbImage,
+    canvas: &mut Canvas,
     assets: &HashMap<String, Vec<u8>>,
     comments: &[CommentLayout],
     media: &Media,
@@ -617,22 +612,21 @@ pub(super) fn draw(
     if comments.is_empty() {
         return;
     }
-    for x in MARGIN..WIDTH - MARGIN {
-        blend(canvas, x, y, palette.secondary, 0.22);
-    }
+    canvas.fill_rect(
+        Rect::new(MARGIN as f32, y as f32, (WIDTH - MARGIN * 2) as f32, 1.0),
+        Color::from(palette.secondary).with_opacity(0.22),
+    );
     for (index, comment) in comments.iter().enumerate() {
-        // A quiet divider and breathing room separate replies without a
-        // heading or pill. Keep the line aligned with the comment body.
         if index > 0 {
-            for x in COMMENT_TEXT_X..WIDTH - MARGIN {
-                blend(
-                    canvas,
-                    x,
-                    comment.y - COMMENT_GAP / 2,
-                    palette.secondary,
-                    0.12,
-                );
-            }
+            canvas.fill_rect(
+                Rect::new(
+                    COMMENT_TEXT_X as f32,
+                    (comment.y - COMMENT_GAP / 2) as f32,
+                    (WIDTH - MARGIN - COMMENT_TEXT_X) as f32,
+                    1.0,
+                ),
+                Color::from(palette.secondary).with_opacity(0.12),
+            );
         }
         draw_comment_avatar(canvas, assets, comment, palette);
         draw_text(
@@ -646,15 +640,12 @@ pub(super) fn draw(
         let icon_x =
             COMMENT_TEXT_X + text_width(&comment.author, 19.0).ceil() as u32 + COMMENT_LIKES_GAP;
         let count_x = icon_x + COMMENT_LIKE_SIZE + 8;
-        for (x, y, pixel) in COMMENT_LIKE_ICON.enumerate_pixels() {
-            blend(
-                canvas,
-                icon_x + x,
-                comment.y + 6 + y,
-                palette.icon,
-                f32::from(pixel[3]) / 255.0,
-            );
-        }
+        canvas.paste_svg_tinted(
+            &COMMENT_LIKE_ICON,
+            icon_x as i32,
+            (comment.y + 6) as i32,
+            Color::from(palette.icon),
+        );
         draw_text(
             canvas,
             &comment.likes,
@@ -670,7 +661,7 @@ pub(super) fn draw(
 }
 
 fn draw_comment_avatar(
-    canvas: &mut RgbImage,
+    canvas: &mut Canvas,
     assets: &HashMap<String, Vec<u8>>,
     comment: &CommentLayout,
     palette: Palette,
@@ -693,26 +684,10 @@ fn draw_comment_avatar(
             if u64::from(info.width) * u64::from(info.height) > MAX_AVATAR_PIXELS {
                 return None;
             }
-            let mut small = decode(bytes).ok()?.resize_to_fill(
-                COMMENT_AVATAR,
-                COMMENT_AVATAR,
-                FilterType::Triangle,
-            );
-            small.apply_orientation(info.orientation);
-            Some(small.into_rgba8())
+            decode(bytes).ok()
         });
     if let Some(avatar) = avatar {
-        for (x, y, pixel) in avatar.enumerate_pixels() {
-            let distance =
-                ((x as f32 + 0.5 - radius).powi(2) + (y as f32 + 0.5 - radius).powi(2)).sqrt();
-            blend(
-                canvas,
-                MARGIN + x,
-                comment.y + y,
-                [pixel[0], pixel[1], pixel[2]],
-                (radius - distance).clamp(0.0, 1.0) * f32::from(pixel[3]) / 255.0,
-            );
-        }
+        let _ = canvas.paste_circle(&avatar, MARGIN as i32, comment.y as i32, COMMENT_AVATAR);
     } else {
         let initial = avatar_initial(&comment.author, "评");
         let text_width = text_width(&initial, 18.0).ceil() as u32;
@@ -730,9 +705,8 @@ fn draw_comment_avatar(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::render::image::encode_png;
+    use crate::render::image::solid_png;
     use crate::resolver::card::CardCommentEmote;
-    use ::image::Rgb;
 
     fn emote(text: &str, large: bool) -> CardCommentEmote {
         CardCommentEmote {
@@ -743,7 +717,7 @@ mod tests {
     }
 
     fn png(width: u32, height: u32) -> Vec<u8> {
-        encode_png(&RgbImage::from_pixel(width, height, Rgb([10, 200, 80]))).unwrap()
+        solid_png(width, height, [10, 200, 80])
     }
 
     #[test]
@@ -1005,8 +979,20 @@ mod tests {
         let media = Media::prepare(std::slice::from_ref(&comment), &assets);
         let mut body = Body::new(&comment, &media);
         body.fit_pictures(250);
-        assert_eq!(body.pictures[0].image.dimensions(), (200, 50));
-        assert_eq!(body.pictures[1].image.dimensions(), (45, 180));
+        assert_eq!(
+            (
+                body.pictures[0].image.width(),
+                body.pictures[0].image.height()
+            ),
+            (200, 50)
+        );
+        assert_eq!(
+            (
+                body.pictures[1].image.width(),
+                body.pictures[1].image.height()
+            ),
+            (45, 180)
+        );
         assert_eq!(body.picture_note.as_deref(), Some("1 张图片未加载"));
         assert!(body.height() <= body.text_height() + 250);
         let mut bounded = Body::new(&comment, &media);

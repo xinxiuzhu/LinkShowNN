@@ -5,16 +5,16 @@ mod engagement;
 #[cfg(test)]
 use super::image::encode_png;
 use super::{
-    drawing::{WHITE, blend, circle, draw_play_button},
+    drawing::{WHITE, circle, draw_play_button},
     format::format_timestamp,
-    image::{decode, encode_card, fit, image_info, oriented_thumbnail},
+    image::{decode, encode_card, fit, image_info, thumbnail_exact},
     limits::{MAX_AVATAR_PIXELS, MAX_HEIGHT, MAX_TOTAL_PIXELS, WIDTH},
     link_qr::{LABEL, LinkQr, Theme},
     text::{self, draw_text, ellipsize, text_width, wrap_text},
 };
 use crate::resolver::{Card, Platform};
-use ::image::{DynamicImage, Rgb, RgbImage, imageops::FilterType, metadata::Orientation};
 use anyhow::{Context, Result, ensure};
+use nuono_canvas::{Canvas, Color, Image};
 use std::collections::HashMap;
 
 const PADDING: u32 = 24;
@@ -37,7 +37,6 @@ struct Picture<'a> {
     width: u32,
     height: u32,
     video: bool,
-    orientation: Orientation,
 }
 
 struct Layout<'a> {
@@ -66,7 +65,8 @@ pub(super) fn render_with_output(
     output: &nuono_plugin::ImageOutputSettings,
 ) -> Result<Vec<u8>> {
     let layout = layout(card, assets)?;
-    let mut canvas = RgbImage::from_pixel(WIDTH, layout.height, Rgb(WHITE));
+    let mut canvas = Canvas::new(WIDTH, layout.height, Color::from(WHITE))
+        .context("cannot allocate plain card canvas")?;
     if layout.header {
         draw_header(&mut canvas, card, assets, layout.link_qr.as_ref());
     }
@@ -81,30 +81,14 @@ pub(super) fn render_with_output(
         );
     }
 
-    // Only one full-resolution image is decoded at a time. Resize before
-    // converting to RGBA, so 16-bit sources do not create another large buffer.
     for picture in &layout.pictures {
         let bytes = assets
             .get(picture.url)
             .context("card picture asset is missing")?;
         let original = decode(bytes).context("cannot decode card picture")?;
-        let small = oriented_thumbnail(
-            &original,
-            picture.orientation,
-            picture.width,
-            picture.height,
-        )
-        .into_rgba8();
+        let small = thumbnail_exact(&original, picture.width, picture.height)?;
         drop(original);
-        for (x, y, pixel) in small.enumerate_pixels() {
-            blend(
-                &mut canvas,
-                picture.x + x,
-                picture.y + y,
-                [pixel[0], pixel[1], pixel[2]],
-                f32::from(pixel[3]) / 255.0,
-            );
-        }
+        canvas.paste(&small, picture.x as i32, picture.y as i32);
         if picture.video {
             draw_play_button(
                 &mut canvas,
@@ -129,7 +113,7 @@ pub(super) fn render_with_output(
             MUTED,
         );
     }
-    encode_card(&DynamicImage::ImageRgb8(canvas), output)
+    encode_card(&canvas.into_image(), output)
 }
 
 fn layout<'a>(card: &'a Card, assets: &HashMap<String, Vec<u8>>) -> Result<Layout<'a>> {
@@ -231,7 +215,6 @@ fn layout<'a>(card: &'a Card, assets: &HashMap<String, Vec<u8>>) -> Result<Layou
                 width,
                 height,
                 video: metadata.video_cover_url.as_deref() == Some(urls[0]),
-                orientation: picture_dimensions[0].orientation,
             });
             y += height;
         } else {
@@ -271,7 +254,6 @@ fn layout<'a>(card: &'a Card, assets: &HashMap<String, Vec<u8>>) -> Result<Layou
                         width,
                         height,
                         video: metadata.video_cover_url.as_deref() == Some(urls[index]),
-                        orientation: picture_dimensions[index].orientation,
                     });
                 }
                 y += row_height;
@@ -303,7 +285,7 @@ fn layout<'a>(card: &'a Card, assets: &HashMap<String, Vec<u8>>) -> Result<Layou
 }
 
 fn draw_header(
-    canvas: &mut RgbImage,
+    canvas: &mut Canvas,
     card: &Card,
     assets: &HashMap<String, Vec<u8>>,
     link_qr: Option<&LinkQr>,
@@ -324,9 +306,9 @@ fn draw_header(
             if u64::from(width) * u64::from(height) > MAX_AVATAR_PIXELS {
                 return None;
             }
-            Some((decode(bytes).ok()?, info.orientation))
+            decode(bytes).ok()
         });
-    draw_avatar(canvas, avatar, author);
+    draw_avatar(canvas, avatar.as_ref(), author);
 
     let mut author_right = WIDTH - PADDING;
     if let Some(qr) = link_qr {
@@ -390,7 +372,7 @@ fn platform_color(platform: Platform) -> [u8; 3] {
     }
 }
 
-fn draw_avatar(canvas: &mut RgbImage, avatar: Option<(DynamicImage, Orientation)>, author: &str) {
+fn draw_avatar(canvas: &mut Canvas, avatar: Option<&Image>, author: &str) {
     let center_x = PADDING + AVATAR_SIZE / 2;
     let center_y = PADDING + AVATAR_SIZE / 2;
     circle(
@@ -401,22 +383,8 @@ fn draw_avatar(canvas: &mut RgbImage, avatar: Option<(DynamicImage, Orientation)
         [240, 242, 245],
         1.0,
     );
-    if let Some((avatar, orientation)) = avatar {
-        let mut thumbnail = avatar.resize_to_fill(AVATAR_SIZE, AVATAR_SIZE, FilterType::Triangle);
-        thumbnail.apply_orientation(orientation);
-        let small = thumbnail.into_rgba8();
-        for (x, y, pixel) in small.enumerate_pixels() {
-            let dx = x as f32 + 0.5 - AVATAR_SIZE as f32 / 2.0;
-            let dy = y as f32 + 0.5 - AVATAR_SIZE as f32 / 2.0;
-            let mask = (AVATAR_SIZE as f32 / 2.0 - (dx * dx + dy * dy).sqrt()).clamp(0.0, 1.0);
-            blend(
-                canvas,
-                PADDING + x,
-                PADDING + y,
-                [pixel[0], pixel[1], pixel[2]],
-                mask * f32::from(pixel[3]) / 255.0,
-            );
-        }
+    if let Some(avatar) = avatar {
+        let _ = canvas.paste_circle(avatar, PADDING as i32, PADDING as i32, AVATAR_SIZE);
     } else {
         let text = text::units(author, 256)
             .0
@@ -432,34 +400,40 @@ fn draw_avatar(canvas: &mut RgbImage, avatar: Option<(DynamicImage, Orientation)
 mod tests {
     use super::*;
     use crate::render::{
-        image::{dimensions, reader},
+        image::{dimensions, solid_png},
         limits::{MAX_DIMENSION, MAX_IMAGE_BYTES, MAX_PNG_BYTES},
     };
     use crate::resolver::card::CardMetadata;
+    use nuono_canvas::{Color, Image};
     use unicode_segmentation::UnicodeSegmentation;
 
     fn photo(width: u32, height: u32) -> Vec<u8> {
-        let mut image = RgbImage::new(width, height);
-        for (x, y, pixel) in image.enumerate_pixels_mut() {
-            let sky = y as f32 / height as f32;
-            *pixel = Rgb([
-                (192.0 + sky * 35.0) as u8,
-                (221.0 + sky * 18.0) as u8,
-                (245.0 - sky * 26.0) as u8,
-            ]);
-            let dx = x as f32 / width as f32 - 0.72;
-            let dy = y as f32 / height as f32 - 0.28;
-            if dx * dx + dy * dy < 0.009 {
-                *pixel = Rgb([255, 231, 157]);
-            }
-            if y as f32 / height as f32 > 0.67 - (x as f32 / width as f32 * 4.3).sin() * 0.08 {
-                *pixel = Rgb([125, 169, 167]);
-            }
-            if y as f32 / height as f32 > 0.82 - (x as f32 / width as f32 * 5.6 + 1.0).sin() * 0.07
-            {
-                *pixel = Rgb([56, 112, 112]);
+        let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+        for y in 0..height {
+            for x in 0..width {
+                let sky = y as f32 / height as f32;
+                let mut rgb = [
+                    (192.0 + sky * 35.0) as u8,
+                    (221.0 + sky * 18.0) as u8,
+                    (245.0 - sky * 26.0) as u8,
+                ];
+                let dx = x as f32 / width as f32 - 0.72;
+                let dy = y as f32 / height as f32 - 0.28;
+                if dx * dx + dy * dy < 0.009 {
+                    rgb = [255, 231, 157];
+                }
+                if y as f32 / height as f32 > 0.67 - (x as f32 / width as f32 * 4.3).sin() * 0.08 {
+                    rgb = [125, 169, 167];
+                }
+                if y as f32 / height as f32
+                    > 0.82 - (x as f32 / width as f32 * 5.6 + 1.0).sin() * 0.07
+                {
+                    rgb = [56, 112, 112];
+                }
+                rgba.extend_from_slice(&[rgb[0], rgb[1], rgb[2], 255]);
             }
         }
+        let image = Image::from_rgba8(width, height, rgba).unwrap();
         encode_png(&image).unwrap()
     }
 
@@ -497,18 +471,32 @@ mod tests {
         assert!(plan.pictures[0].video);
         assert!(plan.body.iter().all(|line| !line.contains("douyin.com")));
         let png = render(&card, &assets).unwrap();
-        let image = ::image::load_from_memory(&png).unwrap().into_rgb8();
-        assert_eq!(image.dimensions(), (WIDTH, plan.height));
-        assert_eq!(*image.get_pixel(0, 0), Rgb(WHITE));
+        let image = Image::decode(&png).unwrap();
+        assert_eq!((image.width(), image.height()), (WIDTH, plan.height));
+        assert_eq!(image.pixel(0, 0).unwrap(), Color::from(WHITE));
+        let rgba = image.to_rgba8();
+        let width = image.width() as usize;
         assert!(
-            image
-                .enumerate_pixels()
-                .any(|(x, y, pixel)| x >= 120 && y < 70 && pixel[2] > 220 && pixel[0] < 100)
+            rgba.as_chunks::<4>()
+                .0
+                .iter()
+                .enumerate()
+                .any(|(idx, pixel)| {
+                    let x = idx % width;
+                    let y = idx / width;
+                    x >= 120 && y < 70 && pixel[2] > 220 && pixel[0] < 100
+                })
         );
         assert!(
-            image
-                .enumerate_pixels()
-                .any(|(x, y, pixel)| x >= 640 && y < 104 && pixel[0] < 100)
+            rgba.as_chunks::<4>()
+                .0
+                .iter()
+                .enumerate()
+                .any(|(idx, pixel)| {
+                    let x = idx % width;
+                    let y = idx / width;
+                    x >= 640 && y < 104 && pixel[0] < 100
+                })
         );
         if let Some(directory) = std::env::var_os("NUONO_CARD_PREVIEW_DIR") {
             std::fs::create_dir_all(&directory).unwrap();
@@ -591,7 +579,7 @@ mod tests {
         assert!(
             format!("{:#}", layout(&card, &assets).err().unwrap()).contains("total pixel limit")
         );
-        assert!(reader(&vec![0; MAX_IMAGE_BYTES + 1]).is_err());
+        assert!(image_info(&vec![0; MAX_IMAGE_BYTES + 1]).is_err());
     }
 
     #[test]
@@ -631,9 +619,12 @@ mod tests {
     #[test]
     fn plain_card_draws_unicode_moon_in_color_without_remote_assets() {
         let png = render(&Card::new().line("小姐演唱。🌙"), &HashMap::new()).unwrap();
-        let canvas = ::image::load_from_memory(&png).unwrap().to_rgb8();
-        let yellow = canvas
-            .pixels()
+        let canvas = Image::decode(&png).unwrap();
+        let rgba = canvas.to_rgba8();
+        let yellow = rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
             .filter(|pixel| {
                 u16::from(pixel[0]) > u16::from(pixel[2]) + 80
                     && u16::from(pixel[1]) > u16::from(pixel[2]) + 50
@@ -706,14 +697,8 @@ mod tests {
             ("first".into(), photo(240, 160)),
             ("second".into(), photo(160, 240)),
             ("third".into(), photo(200, 200)),
-            (
-                "emote".into(),
-                encode_png(&RgbImage::from_pixel(32, 32, Rgb([0, 255, 0]))).unwrap(),
-            ),
-            (
-                "comment-picture".into(),
-                encode_png(&RgbImage::from_pixel(200, 100, Rgb([255, 0, 0]))).unwrap(),
-            ),
+            ("emote".into(), solid_png(32, 32, [0, 255, 0])),
+            ("comment-picture".into(), solid_png(200, 100, [255, 0, 0])),
         ]);
         let plan = layout(&card, &assets).unwrap();
         assert_eq!(
@@ -735,25 +720,31 @@ mod tests {
             );
         }
         let png = crate::render::compose(&card, &assets).unwrap();
-        let canvas = ::image::load_from_memory(&png).unwrap().into_rgb8();
-        // Shared comments retain both inline image emotes and attached pictures.
-        let first_comment_y = plan.engagement.comments[0].y;
+        let canvas = Image::decode(&png).unwrap();
+        let rgba = canvas.to_rgba8();
+        let width = canvas.width() as usize;
+        // 评论区保留内联图片表情与附带配图。
+        let first_comment_y = plan.engagement.comments[0].y as usize;
         assert!(
-            canvas
-                .enumerate_pixels()
-                .any(|(_, y, pixel)| y > first_comment_y && pixel.0 == [0, 255, 0])
+            rgba.as_chunks::<4>()
+                .0
+                .iter()
+                .enumerate()
+                .any(|(idx, pixel)| idx / width > first_comment_y && pixel[..3] == [0, 255, 0])
         );
         assert!(
-            canvas
-                .enumerate_pixels()
-                .any(|(_, y, pixel)| y > first_comment_y && pixel.0 == [255, 0, 0])
+            rgba.as_chunks::<4>()
+                .0
+                .iter()
+                .enumerate()
+                .any(|(idx, pixel)| idx / width > first_comment_y && pixel[..3] == [255, 0, 0])
         );
         assert_eq!(
-            *canvas.get_pixel(0, 0),
-            Rgb(WHITE),
+            canvas.pixel(0, 0).unwrap(),
+            Color::from(WHITE),
             "mixed gallery must use the plain layout"
         );
-        assert_eq!(canvas.dimensions(), (WIDTH, plan.height));
+        assert_eq!((canvas.width(), canvas.height()), (WIDTH, plan.height));
         if let Some(directory) = std::env::var_os("NUONO_CARD_PREVIEW_DIR") {
             std::fs::create_dir_all(&directory).unwrap();
             std::fs::write(
@@ -800,28 +791,20 @@ mod tests {
 
     #[test]
     fn jpeg_exif_rotates_the_thumbnail_without_distorting_its_aspect_ratio() {
-        let mut source = RgbImage::new(2, 3);
-        for (pixel, color) in source.pixels_mut().zip([
+        let mut rgba = Vec::with_capacity(2 * 3 * 4);
+        for color in [
             [255, 0, 0],
             [0, 255, 0],
             [0, 0, 255],
             [255, 255, 0],
             [255, 0, 255],
             [0, 255, 255],
-        ]) {
-            *pixel = Rgb(color);
+        ] {
+            rgba.extend_from_slice(&[color[0], color[1], color[2], 255]);
         }
-        let original = DynamicImage::ImageRgb8(source);
-        let thumbnail = oriented_thumbnail(&original, Orientation::Rotate90, 6, 4).into_rgb8();
-        assert_eq!(thumbnail.dimensions(), (6, 4));
-        assert_eq!(*thumbnail.get_pixel(0, 0), Rgb([255, 0, 255]));
-        assert_eq!(*thumbnail.get_pixel(5, 0), Rgb([255, 0, 0]));
-
-        let mut jpeg = Vec::new();
-        ::image::codecs::jpeg::JpegEncoder::new(&mut jpeg)
-            .encode_image(&original)
-            .unwrap();
-        // APP1 with one little-endian TIFF orientation tag (6 = 90° clockwise).
+        let original = Image::from_rgba8(2, 3, rgba).unwrap();
+        let mut jpeg = original.encode_jpeg(100, Color::BLACK).unwrap();
+        // APP1 中写入小端 TIFF 方向标签（6 表示顺时针旋转 90°）。
         let exif = [
             b'E', b'x', b'i', b'f', 0, 0, b'I', b'I', 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 1, 3, 0, 1, 0,
             0, 0, 6, 0, 0, 0, 0, 0, 0, 0,
@@ -830,17 +813,23 @@ mod tests {
         marker.extend_from_slice(&((exif.len() + 2) as u16).to_be_bytes());
         marker.extend_from_slice(&exif);
         jpeg.splice(2..2, marker);
-        assert_eq!(
-            image_info(&jpeg).unwrap().orientation,
-            Orientation::Rotate90
-        );
+        assert_eq!(image_info(&jpeg).unwrap().display_dimensions(), (3, 2));
         assert_eq!(dimensions(&jpeg).unwrap(), (3, 2));
+        let decoded = decode(&jpeg).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (3, 2));
+        let thumbnail = thumbnail_exact(&decoded, 6, 4).unwrap();
+        assert_eq!((thumbnail.width(), thumbnail.height()), (6, 4));
+        let thumb_rgba = thumbnail.to_rgba8();
+        // 顺时针旋转 90° 后，原左下角洋红 [255, 0, 255] 转到左上角，原左上角红 [255, 0, 0] 转到右上角。
+        assert!(thumb_rgba[0] > 180 && thumb_rgba[2] > 180);
+        let top_right_idx = 5 * 4;
+        assert!(thumb_rgba[top_right_idx] > 180 && thumb_rgba[top_right_idx + 1] < 90);
         let card = Card::new().image("rotated");
         let assets = HashMap::from([("rotated".into(), jpeg)]);
         let plan = layout(&card, &assets).unwrap();
         assert_eq!(plan.pictures[0].width, CONTENT_WIDTH);
         assert_eq!(plan.pictures[0].height, CONTENT_WIDTH * 2 / 3);
         let output = render(&card, &assets).unwrap();
-        assert!(::image::load_from_memory(&output).is_ok());
+        assert!(Image::decode(&output).is_ok());
     }
 }

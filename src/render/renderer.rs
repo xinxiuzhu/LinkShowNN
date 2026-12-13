@@ -590,7 +590,7 @@ mod tests {
             .render(Card::new().line("图文卡片测试"))
             .await
             .unwrap();
-        let decoded = ::image::load_from_memory(&png).unwrap();
+        let decoded = nuono_canvas::Image::decode(&png).unwrap();
         assert_eq!(decoded.width(), 800);
         let event = serde_json::json!({"route":{"platform":"onebot", "instance_id":"render-test", "bot_self_id":"11"}, "user_id":22, "group_id":33, "message_type":"group", "message_id":"original"});
         let PluginResponse::Reply(reply) =

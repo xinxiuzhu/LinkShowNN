@@ -362,15 +362,13 @@ async fn public_fx_statistics_preview() -> anyhow::Result<()> {
 #[tokio::test]
 #[ignore = "contacts FxTwitter and the X CDN using explicit public GIF and video URLs; requires FFmpeg"]
 async fn public_fx_animation_and_video() -> anyhow::Result<()> {
-    use std::io::Cursor;
-
     use crate::{
         config::ResolverConfig,
         download::{DownloadManager, images::ImageFetcher},
         resolver::ParserManager,
     };
     use anyhow::{Context, ensure};
-    use image::{AnimationDecoder, ImageDecoder, codecs::gif::GifDecoder};
+    use nuono_canvas::{DecodeLimits, Image, gif_frame_count};
 
     let proxy = std::env::var("NUONO_TWITTER_LIVE_PROXY").unwrap_or_default();
     let parser = ParserManager::new(ResolverConfig {
@@ -405,11 +403,9 @@ async fn public_fx_animation_and_video() -> anyhow::Result<()> {
     )
     .await?;
     assert_eq!(upload.content_type, "image/gif");
-    let decoder = GifDecoder::new(Cursor::new(&upload.bytes))?;
-    let (width, height) = decoder.dimensions();
-    let frames = decoder
-        .into_frames()
-        .try_fold(0usize, |count, frame| frame.map(|_| count + 1))?;
+    let info = Image::inspect(&upload.bytes, DecodeLimits::default())?;
+    let (width, height) = (info.width, info.height);
+    let frames = gif_frame_count(&upload.bytes)?;
     ensure!(frames > 1, "GIF lost animation");
     println!(
         "GIF image segment: {width}x{height}, {frames} frames, {} bytes",

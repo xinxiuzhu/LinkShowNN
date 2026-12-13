@@ -194,10 +194,9 @@ mod tests {
     #[tokio::test]
     async fn fallback_embeds_fetched_images_as_bytes() {
         // 真实 PNG：SDK 会校验格式，占位字节会被当成坏图拒绝。
-        use ::image::ImageEncoder;
-        let mut png = Vec::new();
-        ::image::codecs::png::PngEncoder::new(&mut png)
-            .write_image(&[255, 0, 0], 1, 1, ::image::ColorType::Rgb8.into())
+        let png = nuono_canvas::Canvas::new(1, 1, nuono_canvas::Color::rgb(255, 0, 0))
+            .unwrap()
+            .encode_png()
             .unwrap();
         // 仅回复固定图片的本地代理，不进行任何转发或外网访问。
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

@@ -8,7 +8,7 @@ use crate::render::{
     text::{draw_text, ellipsize, text_width},
 };
 use crate::resolver::{Card, Platform};
-use ::image::RgbImage;
+use nuono_canvas::Canvas;
 use std::collections::HashMap;
 
 const MARGIN: u32 = 36;
@@ -125,7 +125,7 @@ impl Section {
 }
 
 impl Layout {
-    pub(super) fn draw(&self, canvas: &mut RgbImage, assets: &HashMap<String, Vec<u8>>) {
+    pub(super) fn draw(&self, canvas: &mut Canvas, assets: &HashMap<String, Vec<u8>>) {
         let palette = Palette::GALLERY;
         if !self.section.stats.is_empty() {
             let cell_width = CONTENT_WIDTH / self.section.stats.len() as u32;
@@ -246,14 +246,16 @@ mod tests {
         assert_eq!(plan.stats_y, 1000 + SECTION_GAP);
         assert_eq!(plan.comments_y, plan.stats_y + LABELED_STAT_HEIGHT);
         assert_eq!(plan.end_y, plan.comments_y);
-        let mut canvas = RgbImage::from_pixel(WIDTH, plan.end_y, ::image::Rgb([255; 3]));
+        let mut canvas = Canvas::new(WIDTH, plan.end_y, nuono_canvas::Color::WHITE).unwrap();
         plan.draw(&mut canvas, &assets);
         let label_y = plan.stats_y + ICON_SIZE + 7;
-        assert!(
-            canvas.enumerate_pixels().any(|(_, y, pixel)| {
-                (label_y..label_y + 24).contains(&y) && pixel.0 != [255; 3]
+        let rgba = canvas.to_rgba8();
+        assert!((label_y..label_y + 24).any(|y| {
+            (0..WIDTH).any(|x| {
+                let idx = (y as usize * WIDTH as usize + x as usize) * 4;
+                rgba[idx] != 255 || rgba[idx + 1] != 255 || rgba[idx + 2] != 255
             })
-        );
+        }));
     }
 
     #[test]

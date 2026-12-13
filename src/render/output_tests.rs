@@ -1,13 +1,13 @@
 use std::{collections::HashMap, sync::Arc};
 
-use ::image::{DynamicImage, GenericImageView, ImageFormat, Rgb, RgbImage};
+use nuono_canvas::{Image, ImageFormat, detect_format};
 use nuono_plugin::{
     ImageOutputFormat, ImageOutputSettings, PluginTaskScope,
     image_output::{ImageOutputSettingsSource, PluginImageOutput},
 };
 use tokio::sync::RwLock;
 
-use super::{compose_with_output, image::encode_png, renderer::CardRenderer};
+use super::{compose_with_output, image::solid_png, renderer::CardRenderer};
 use crate::resolver::{Card, CardPoster, Platform, card::CardMetadata};
 
 struct LiveSettings(RwLock<ImageOutputSettings>);
@@ -31,8 +31,9 @@ async fn same_renderer_reads_live_format_and_quality_for_each_generated_card() {
         .line("生成图片质量测试 · Nuono 0123456789")
         .line("不同质量保留同一布局");
     let png = renderer.render(card.clone()).await.unwrap();
-    assert_eq!(::image::guess_format(&png).unwrap(), ImageFormat::Png);
-    let dimensions = ::image::load_from_memory(&png).unwrap().dimensions();
+    assert_eq!(detect_format(&png), Some(ImageFormat::Png));
+    let decoded_png = Image::decode(&png).unwrap();
+    let dimensions = (decoded_png.width(), decoded_png.height());
 
     let mut sizes = Vec::new();
     for jpeg_quality in [20, 95] {
@@ -41,11 +42,9 @@ async fn same_renderer_reads_live_format_and_quality_for_each_generated_card() {
             jpeg_quality,
         };
         let jpeg = renderer.render(card.clone()).await.unwrap();
-        assert_eq!(::image::guess_format(&jpeg).unwrap(), ImageFormat::Jpeg);
-        assert_eq!(
-            ::image::load_from_memory(&jpeg).unwrap().dimensions(),
-            dimensions
-        );
+        assert_eq!(detect_format(&jpeg), Some(ImageFormat::Jpeg));
+        let decoded_jpeg = Image::decode(&jpeg).unwrap();
+        assert_eq!((decoded_jpeg.width(), decoded_jpeg.height()), dimensions);
         sizes.push(jpeg.len());
     }
     assert!(
@@ -59,10 +58,7 @@ async fn same_renderer_reads_live_format_and_quality_for_each_generated_card() {
 
 #[test]
 fn twitter_video_uses_the_poster_theme_with_or_without_counts() {
-    let assets = HashMap::from([(
-        "cover".into(),
-        encode_png(&RgbImage::from_pixel(160, 90, Rgb([20, 80, 150]))).unwrap(),
-    )]);
+    let assets = HashMap::from([("cover".into(), solid_png(160, 90, [20, 80, 150]))]);
     let output = ImageOutputSettings::default();
     for poster in [
         None,
@@ -82,9 +78,12 @@ fn twitter_video_uses_the_poster_theme_with_or_without_counts() {
             .line("帖子正文")
             .image("cover");
         let png = compose_with_output(&card, &assets, &output).unwrap();
-        let image = ::image::load_from_memory(&png).unwrap().to_rgba8();
-        assert_eq!(image.get_pixel(0, 0)[3], 0);
-        assert!(image.get_pixel(20, 150)[0] < 128, "expected a dark canvas");
+        let image = Image::decode(&png).unwrap();
+        assert_eq!(image.pixel(0, 0).unwrap().a, 0);
+        assert!(
+            image.pixel(20, 150).unwrap().r < 128,
+            "expected a dark canvas"
+        );
     }
 }
 
@@ -100,13 +99,10 @@ fn poster_png_keeps_transparent_corners_and_jpeg_uses_white_without_changing_lay
             ..Default::default()
         })
         .image("cover");
-    let assets = HashMap::from([(
-        "cover".into(),
-        encode_png(&RgbImage::from_pixel(160, 90, Rgb([20, 80, 150]))).unwrap(),
-    )]);
+    let assets = HashMap::from([("cover".into(), solid_png(160, 90, [20, 80, 150]))]);
     let png = compose_with_output(&card, &assets, &ImageOutputSettings::default()).unwrap();
-    let png = ::image::load_from_memory(&png).unwrap();
-    assert_eq!(png.to_rgba8().get_pixel(0, 0)[3], 0);
+    let png = Image::decode(&png).unwrap();
+    assert_eq!(png.pixel(0, 0).unwrap().a, 0);
     let jpeg = compose_with_output(
         &card,
         &assets,
@@ -116,14 +112,9 @@ fn poster_png_keeps_transparent_corners_and_jpeg_uses_white_without_changing_lay
         },
     )
     .unwrap();
-    assert_eq!(::image::guess_format(&jpeg).unwrap(), ImageFormat::Jpeg);
-    let jpeg: DynamicImage = ::image::load_from_memory(&jpeg).unwrap();
-    assert_eq!(jpeg.dimensions(), png.dimensions());
-    assert!(
-        jpeg.to_rgb8()
-            .get_pixel(0, 0)
-            .0
-            .iter()
-            .all(|channel| *channel >= 245)
-    );
+    assert_eq!(detect_format(&jpeg), Some(ImageFormat::Jpeg));
+    let jpeg = Image::decode(&jpeg).unwrap();
+    assert_eq!((jpeg.width(), jpeg.height()), (png.width(), png.height()));
+    let corner = jpeg.pixel(0, 0).unwrap();
+    assert!(corner.r >= 245 && corner.g >= 245 && corner.b >= 245);
 }

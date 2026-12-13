@@ -1,7 +1,7 @@
-//! Plain, bounded QR images for already validated login URLs.
+//! 已校验登录链接的轻量黑白二维码 PNG 渲染器，基于 `nuono-canvas`。
 
 use anyhow::{Result, anyhow, ensure};
-use image::{ExtendedColorType, GrayImage, ImageEncoder, Luma, codecs::png::PngEncoder};
+use nuono_canvas::{Canvas, Color as CanvasColor, Rect};
 use qrcode::{Color, QrCode};
 
 const MAX_URL_BYTES: usize = 2048;
@@ -10,7 +10,7 @@ const MAX_PNG_BYTES: usize = 256 * 1024;
 const MODULE_PIXELS: u32 = 8;
 const QUIET_ZONE_MODULES: u32 = 4;
 
-/// Encode only the QR matrix, without exposing the login URL in image text or errors.
+/// 仅编码二维码矩阵，不在图像文本或错误信息中暴露登录链接。
 pub(crate) fn render(url: &str) -> Result<Vec<u8>> {
     ensure!(
         !url.is_empty() && url.len() <= MAX_URL_BYTES,
@@ -21,26 +21,26 @@ pub(crate) fn render(url: &str) -> Result<Vec<u8>> {
     let width = (modules + QUIET_ZONE_MODULES * 2) * MODULE_PIXELS;
     ensure!(width <= MAX_IMAGE_WIDTH, "login QR exceeds limits");
 
-    let mut canvas = GrayImage::from_pixel(width, width, Luma([255]));
+    let mut canvas = Canvas::new(width, width, CanvasColor::WHITE)
+        .map_err(|_| anyhow!("cannot encode login QR image"))?;
     let margin = QUIET_ZONE_MODULES * MODULE_PIXELS;
+    let module_size = MODULE_PIXELS as f32;
     for module_y in 0..modules {
         for module_x in 0..modules {
             if code[(module_x as usize, module_y as usize)] != Color::Dark {
                 continue;
             }
-            let left = margin + module_x * MODULE_PIXELS;
-            let top = margin + module_y * MODULE_PIXELS;
-            for y in top..top + MODULE_PIXELS {
-                for x in left..left + MODULE_PIXELS {
-                    canvas.put_pixel(x, y, Luma([0]));
-                }
-            }
+            let left = (margin + module_x * MODULE_PIXELS) as f32;
+            let top = (margin + module_y * MODULE_PIXELS) as f32;
+            canvas.fill_rect(
+                Rect::new(left, top, module_size, module_size),
+                CanvasColor::BLACK,
+            );
         }
     }
 
-    let mut png = Vec::new();
-    PngEncoder::new(&mut png)
-        .write_image(canvas.as_raw(), width, width, ExtendedColorType::L8)
+    let png = canvas
+        .encode_png()
         .map_err(|_| anyhow!("cannot encode login QR image"))?;
     ensure!(png.len() <= MAX_PNG_BYTES, "login QR image exceeds limits");
     Ok(png)
@@ -49,6 +49,7 @@ pub(crate) fn render(url: &str) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nuono_canvas::Image;
 
     const FAKE_URL: &str = "https://example.invalid/login?fake_key=not-a-login-challenge";
 
@@ -57,30 +58,38 @@ mod tests {
         let png = render(FAKE_URL).unwrap();
         assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
         assert!(png.len() <= MAX_PNG_BYTES);
-        let canvas = image::load_from_memory(&png).unwrap().to_luma8();
+        let img = Image::decode(&png).unwrap();
         let code = QrCode::new(FAKE_URL.as_bytes()).unwrap();
         let margin = QUIET_ZONE_MODULES * MODULE_PIXELS;
         let expected_width = (code.width() as u32 + QUIET_ZONE_MODULES * 2) * MODULE_PIXELS;
-        assert_eq!(canvas.dimensions(), (expected_width, expected_width));
+        assert_eq!(
+            (img.width(), img.height()),
+            (expected_width, expected_width)
+        );
         assert!(expected_width <= MAX_IMAGE_WIDTH);
 
-        // Check every pixel, including all four complete quiet-zone borders.
-        for (x, y, pixel) in canvas.enumerate_pixels() {
-            let in_matrix = x >= margin
-                && y >= margin
-                && x < expected_width - margin
-                && y < expected_width - margin;
-            let expected = if in_matrix
-                && code[(
-                    ((x - margin) / MODULE_PIXELS) as usize,
-                    ((y - margin) / MODULE_PIXELS) as usize,
-                )] == Color::Dark
-            {
-                0
-            } else {
-                255
-            };
-            assert_eq!(pixel[0], expected, "unexpected QR pixel at ({x}, {y})");
+        for y in 0..expected_width {
+            for x in 0..expected_width {
+                let in_matrix = x >= margin
+                    && y >= margin
+                    && x < expected_width - margin
+                    && y < expected_width - margin;
+                let expected = if in_matrix
+                    && code[(
+                        ((x - margin) / MODULE_PIXELS) as usize,
+                        ((y - margin) / MODULE_PIXELS) as usize,
+                    )] == Color::Dark
+                {
+                    CanvasColor::BLACK
+                } else {
+                    CanvasColor::WHITE
+                };
+                assert_eq!(
+                    img.pixel(x, y),
+                    Some(expected),
+                    "unexpected QR pixel at ({x}, {y})"
+                );
+            }
         }
     }
 
