@@ -1,9 +1,9 @@
 [package]
 name = "linkshownn"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 authors = ["Nuono Team"]
-rust-version = "1.100.1"
+rust-version = "1.101.0"
 license = "Apache-2.0"
 description = "LinkShowNN: multi-platform link cards and media for Nuono"
 repository = "https://github.com/xinxiuzhu/LinkShowNN"
@@ -75,3 +75,4 @@ incremental = true
 [profile.release]
 debug = 0
 incremental = true
+trim-paths = "object"

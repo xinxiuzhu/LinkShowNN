@@ -38,7 +38,7 @@ cargo run --release
 
 ### 环境要求
 
-- **Rust 工具链**：`1.100.1` 或以上（与 Nuono 宿主保持一致）。
+- **Rust 工具链**：`1.101.0` 或以上（与 Nuono 宿主保持一致）。
 - **FFmpeg（可选）**：仅 B 站 DASH 音视频合流、AcFun / 库街区 HLS 封装及 Twitter/X GIF 动图转换需要；未安装时图文卡片与直链媒体不受影响。
 
 ## 配置与使用

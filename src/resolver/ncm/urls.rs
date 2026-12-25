@@ -25,12 +25,18 @@ pub(super) async fn canonical_song_url(http: &Client, source: &Url) -> Result<Ur
                 ensure!(song_id(&current).is_some(), "网易云分享链接未指向歌曲");
                 return Ok(current);
             }
-            let response = http.get(current.clone())
-                .header(header::USER_AGENT, crate::resolver::fetch::MOBILE_USER_AGENT)
+            let response = http
+                .get(current.clone())
+                .header(
+                    header::USER_AGENT,
+                    crate::resolver::fetch::MOBILE_USER_AGENT,
+                )
                 // 覆盖意外的默认 Cookie header；这个请求不接收登录会话。
                 .header(header::COOKIE, "")
                 .timeout(Duration::from_secs(5))
-                .send().await.map_err(|_| anyhow::anyhow!("网易云分享短链请求失败"))?;
+                .send()
+                .await
+                .map_err(|_| anyhow::anyhow!("网易云分享短链请求失败"))?;
             ensure!(
                 response.url() == &current,
                 "网易云短链客户端必须禁用自动重定向"

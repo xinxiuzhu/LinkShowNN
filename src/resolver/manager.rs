@@ -90,10 +90,13 @@ impl ParserManager {
                     Platform::Bilibili => {
                         Box::new(BilibiliAdapter::new(bili.clone(), &config.bili_quality))
                     }
-                    Platform::AcFun => Box::new(AcFunAdapter::new(fetcher.clone(), &config.acfun_quality)),
+                    Platform::AcFun => {
+                        Box::new(AcFunAdapter::new(fetcher.clone(), &config.acfun_quality))
+                    }
                     Platform::Douyin => Box::new(
                         DouyinAdapter::new(
-                            DouyinClient::new(http.clone(), &config.douyin_cookie).with_quality(&config.douyin_quality),
+                            DouyinClient::new(http.clone(), &config.douyin_cookie)
+                                .with_quality(&config.douyin_quality),
                             fetcher.clone(),
                             config.douyin_cookie.clone(),
                         )
@@ -115,12 +118,13 @@ impl ParserManager {
                             adapter
                         })
                     }
-                    Platform::Ncm => {
-                        Box::new(NcmAdapter::new(http.clone(), config.ncm_api_host.clone())
-                            .with_cookie(sessions.ncm.as_deref()))
-                    }
+                    Platform::Ncm => Box::new(
+                        NcmAdapter::new(http.clone(), config.ncm_api_host.clone())
+                            .with_cookie(sessions.ncm.as_deref()),
+                    ),
                     Platform::QqMusic => Box::new(QqMusicAdapter::new(
-                        http.clone(), sessions.qqmusic.clone().unwrap_or_default(),
+                        http.clone(),
+                        sessions.qqmusic.clone().unwrap_or_default(),
                     )),
                     Platform::Kurobbs => Box::new(
                         KurobbsAdapter::new(fetcher.clone()).with_quality(&config.kurobbs_quality),
