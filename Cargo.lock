@@ -2271,9 +2271,9 @@ dependencies = [
 
 [[package]]
 name = "jsonschema"
-version = "0.64.1"
+version = "0.65.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c6721332ada72b7f5856796590e1b2f99983663135c59dd8e151989f4d7ecdb3"
+checksum = "d9bcaf4377b58ea1100d926fb8eb86426bd6ec2e2dba8fe6fd2ffcbebdbf4049"
 dependencies = [
  "ahash",
  "bytecount",
@@ -2282,10 +2282,10 @@ dependencies = [
  "fancy-regex",
  "getrandom 0.3.4",
  "itoa",
+ "jsonschema-graph",
  "jsonschema-regex",
  "jsonschema-value",
  "num-bigint 0.4.8",
- "num-cmp",
  "num-integer",
  "num-traits",
  "percent-encoding",
@@ -2299,25 +2299,36 @@ dependencies = [
 ]
 
 [[package]]
-name = "jsonschema-regex"
-version = "0.64.1"
+name = "jsonschema-graph"
+version = "0.65.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8d513bd86526493cd60c1ff718e3d648289fb4f95e47f897bbecb1cae42d4ff2"
+checksum = "1b933a381d46fa64864c0f9ed8655bb9d57def0cd41345002e03364fca17f731"
+dependencies = [
+ "ahash",
+ "jsonschema-value",
+ "referencing",
+ "serde_json",
+]
+
+[[package]]
+name = "jsonschema-regex"
+version = "0.65.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "723d58cb08051f479662f756ae2ed535afd0314bcc0381631f5a863c7d4268ed"
 dependencies = [
  "regex-syntax",
 ]
 
 [[package]]
 name = "jsonschema-value"
-version = "0.64.1"
+version = "0.65.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "74afb691bf8e8dbd9b4aba7734be50012862ac330497c0d77df58509d48963db"
+checksum = "3bf0874ee12e88106e6ff7e09563af209e45a16deca387eac7cd54e30345cbe5"
 dependencies = [
  "ahash",
  "bytecount",
  "getrandom 0.3.4",
  "memchr",
- "num-cmp",
  "num-traits",
  "serde_json",
  "zmij",
@@ -2440,7 +2451,7 @@ checksum = "d4a5ff6bcca6c4867b1c4fd4ef63e4db7436ef363e0ad7531d1558856bae64f4"
 
 [[package]]
 name = "linkshownn"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aes",
  "anyhow",
@@ -2677,12 +2688,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "num-cmp"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "63335b2e2c34fae2fb0aa2cecfd9f0832a1e24b3b32ecec612c3426d46dc8aaa"
-
-[[package]]
 name = "num-complex"
 version = "0.4.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2737,8 +2742,8 @@ dependencies = [
 
 [[package]]
 name = "nuono-ai"
-version = "0.0.14"
-source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#5a4d2cbef56d2bfe5d6592881fd6ce10b2a807c3"
+version = "0.0.28"
+source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#1324f9a01b242b08182f631f3ef2547ce7ab04ca"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2756,8 +2761,8 @@ dependencies = [
 
 [[package]]
 name = "nuono-app"
-version = "0.0.14"
-source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#5a4d2cbef56d2bfe5d6592881fd6ce10b2a807c3"
+version = "0.0.28"
+source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#1324f9a01b242b08182f631f3ef2547ce7ab04ca"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2771,7 +2776,6 @@ dependencies = [
  "nuono-domain",
  "nuono-error",
  "nuono-memory",
- "nuono-rag",
  "rand 0.10.2",
  "regex",
  "sea-orm",
@@ -2784,15 +2788,13 @@ dependencies = [
  "tracing",
  "unicode-segmentation",
  "url",
- "utoipa",
  "uuid",
- "validator",
 ]
 
 [[package]]
 name = "nuono-canvas"
-version = "0.0.14"
-source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#5a4d2cbef56d2bfe5d6592881fd6ce10b2a807c3"
+version = "0.0.28"
+source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#1324f9a01b242b08182f631f3ef2547ce7ab04ca"
 dependencies = [
  "cosmic-text",
  "fast_image_resize",
@@ -2805,8 +2807,8 @@ dependencies = [
 
 [[package]]
 name = "nuono-domain"
-version = "0.0.14"
-source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#5a4d2cbef56d2bfe5d6592881fd6ce10b2a807c3"
+version = "0.0.28"
+source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#1324f9a01b242b08182f631f3ef2547ce7ab04ca"
 dependencies = [
  "chrono",
  "serde",
@@ -2816,8 +2818,8 @@ dependencies = [
 
 [[package]]
 name = "nuono-error"
-version = "0.0.14"
-source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#5a4d2cbef56d2bfe5d6592881fd6ce10b2a807c3"
+version = "0.0.28"
+source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#1324f9a01b242b08182f631f3ef2547ce7ab04ca"
 dependencies = [
  "anyhow",
  "regex",
@@ -2828,8 +2830,8 @@ dependencies = [
 
 [[package]]
 name = "nuono-host-ext"
-version = "0.0.14"
-source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#5a4d2cbef56d2bfe5d6592881fd6ce10b2a807c3"
+version = "0.0.28"
+source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#1324f9a01b242b08182f631f3ef2547ce7ab04ca"
 dependencies = [
  "nuono-app",
  "nuono-domain",
@@ -2838,8 +2840,8 @@ dependencies = [
 
 [[package]]
 name = "nuono-memory"
-version = "0.0.14"
-source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#5a4d2cbef56d2bfe5d6592881fd6ce10b2a807c3"
+version = "0.0.28"
+source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#1324f9a01b242b08182f631f3ef2547ce7ab04ca"
 dependencies = [
  "chrono",
  "hex",
@@ -2853,8 +2855,8 @@ dependencies = [
 
 [[package]]
 name = "nuono-plugin"
-version = "0.0.14"
-source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#5a4d2cbef56d2bfe5d6592881fd6ce10b2a807c3"
+version = "0.0.28"
+source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#1324f9a01b242b08182f631f3ef2547ce7ab04ca"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2871,7 +2873,6 @@ dependencies = [
  "nuono-error",
  "nuono-plugin-macros",
  "nuono-rag",
- "once_cell",
  "regex",
  "reqwest",
  "schemars 1.2.3",
@@ -2887,8 +2888,8 @@ dependencies = [
 
 [[package]]
 name = "nuono-plugin-macros"
-version = "0.0.14"
-source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#5a4d2cbef56d2bfe5d6592881fd6ce10b2a807c3"
+version = "0.0.28"
+source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#1324f9a01b242b08182f631f3ef2547ce7ab04ca"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2897,8 +2898,8 @@ dependencies = [
 
 [[package]]
 name = "nuono-rag"
-version = "0.0.14"
-source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#5a4d2cbef56d2bfe5d6592881fd6ce10b2a807c3"
+version = "0.0.28"
+source = "git+https://github.com/xinxiuzhu/nuono.git?branch=main#1324f9a01b242b08182f631f3ef2547ce7ab04ca"
 dependencies = [
  "hex",
  "nuono-ai",
@@ -3151,28 +3152,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e67ba7e9b2b56446f1d419b1d807906278ffa1a658a8a5d8a39dcb1f5a78614f"
 dependencies = [
  "toml_edit",
-]
-
-[[package]]
-name = "proc-macro-error-attr3"
-version = "3.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0084e6206a967a2dad822180626b2f6b07a3b379325e8f1ec0438e33a469ba7"
-dependencies = [
- "proc-macro2",
- "quote",
-]
-
-[[package]]
-name = "proc-macro-error3"
-version = "3.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0cf066225f2373bc711684792b69bdeac0356019b007e721090c24d92d5d5a50"
-dependencies = [
- "proc-macro-error-attr3",
- "proc-macro2",
- "quote",
- "syn 3.0.3",
 ]
 
 [[package]]
@@ -3469,9 +3448,9 @@ dependencies = [
 
 [[package]]
 name = "referencing"
-version = "0.64.1"
+version = "0.65.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eaa17476671ba3b2a03813bd53e8bc71bfa749a617abf5ab6f7fbdbbd6bbae63"
+checksum = "78ac21c72f1472ef75c8e9dda4102edc47b74103543e22244bacd186f1e117a2"
 dependencies = [
  "ahash",
  "fluent-uri",
@@ -5053,30 +5032,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be"
 
 [[package]]
-name = "utoipa"
-version = "6.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8765fe27aeff71012a3f90fa474cf1df863a7d0dd81ed25de4e63fff2544994f"
-dependencies = [
- "indexmap 2.14.0",
- "serde",
- "serde_json",
- "utoipa-gen",
-]
-
-[[package]]
-name = "utoipa-gen"
-version = "6.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d935f1c83fdf8b88f09bbe050d0cea78ea4afee6d7b0317403228c1200b2c8ab"
-dependencies = [
- "proc-macro2",
- "quote",
- "regex",
- "syn 3.0.3",
-]
-
-[[package]]
 name = "uuid"
 version = "1.24.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5096,34 +5051,6 @@ checksum = "23b082222b4f6619906941c17eb2297fff4c2fb96cb60164170522942a200bd8"
 dependencies = [
  "outref",
  "vsimd",
-]
-
-[[package]]
-name = "validator"
-version = "0.21.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3d68c6633c483df6780cc5277a417c7c2d1bceee2649d06c8ab6b0fd2dd3c81"
-dependencies = [
- "idna",
- "regex",
- "serde",
- "serde_derive",
- "serde_json",
- "url",
- "validator_derive",
-]
-
-[[package]]
-name = "validator_derive"
-version = "0.20.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "240e4b81c20a1d6d50d1d7265c658dfbd204e8b9ac4d80f3c931f39462196335"
-dependencies = [
- "darling 0.23.0",
- "proc-macro-error3",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
 ]
 
 [[package]]

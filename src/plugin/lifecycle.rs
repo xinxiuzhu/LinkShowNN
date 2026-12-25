@@ -6,7 +6,9 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use nuono_plugin::{PluginMessageListener, prelude::*};
+use nuono_plugin::{
+    PluginMessageListener, SubscriptionTargetKind, SubscriptionTopicSpec, prelude::*,
+};
 use tokio::sync::Semaphore;
 use tracing::debug;
 
@@ -19,7 +21,7 @@ use crate::{
     },
     config::ResolverConfig,
     download::DownloadManager,
-    live::{self, LiveStore},
+    live,
     render::CardRenderer,
     resolver::{ParserManager, SessionCookies},
     runtime::{pipeline, state::RuntimeState},
@@ -137,6 +139,19 @@ impl Plugin for LinkShowNN {
                 .expect("static URL pattern")
                 .with_segment_types(["json"]),
         )
+        .subscription_topic(
+            SubscriptionTopicSpec::group_subject(
+                live::LIVE_SUBSCRIPTION_TOPIC,
+                "B站直播开播提醒",
+                "轮询指定 B 站直播间开播状态，开播时自动向对应会话推送提醒",
+            )
+            .supported_targets([
+                SubscriptionTargetKind::Group,
+                SubscriptionTargetKind::Channel,
+                SubscriptionTargetKind::Private,
+            ])
+            .schedule_hint("按插件直播轮询间隔持续检测，开播后自动推送"),
+        )
     }
 
     async fn mount(&self, ctx: PluginContext) -> NuonoResult<MountedPlugin> {
@@ -209,7 +224,6 @@ impl Plugin for LinkShowNN {
         )?
         .with_cache_cleanup_hours(config.cache_cleanup_hours)
         .with_cache_max_mb(config.cache_max_mb);
-        let live = LiveStore::load(ctx.data_dir().join("live_subscriptions.json")).await?;
         let concurrent_limit = config.concurrent_limit;
         {
             let mut guard = state
@@ -222,7 +236,7 @@ impl Plugin for LinkShowNN {
             guard.renderer = renderer;
             guard.downloads = Some(downloads);
             guard.media_delivery_slots = Some(Arc::new(Semaphore::new(1)));
-            guard.live = Some(live);
+            guard.subscriptions = ctx.subscriptions().clone();
             guard.host_bot = ctx.bot().cloned();
             guard.media_links = ctx.media_links().clone();
             guard.tasks = Some(ctx.tasks().clone());

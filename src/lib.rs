@@ -33,6 +33,12 @@ mod lifecycle_tests {
             Some(true)
         );
         assert!(descriptor.message_listener.is_some());
+        assert_eq!(descriptor.subscription_topics.len(), 1);
+        assert_eq!(descriptor.subscription_topics[0].topic, "bilibili-live");
+        assert_eq!(
+            descriptor.subscription_topics[0].mode,
+            nuono_plugin::SubscriptionTopicMode::Subject
+        );
     }
 }
 

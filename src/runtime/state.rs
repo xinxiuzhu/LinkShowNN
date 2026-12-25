@@ -11,14 +11,14 @@ use std::{
 
 use anyhow::Result;
 use nuono_plugin::{
-    PluginConfigUpdates, PluginTaskScope, media_link::PluginMediaLinks, prelude::*,
+    PluginConfigUpdates, PluginTaskScope, Subscriptions, media_link::PluginMediaLinks, prelude::*,
 };
 
 use crate::{
     auth::{BilibiliLogin, music::MusicLogin},
     config::ResolverConfig,
     download::{CacheCleaner, DownloadManager},
-    live::{LivePoller, LiveStore},
+    live::LivePoller,
     render::CardRenderer,
     resolver::ParserManager,
     runtime::metrics::Metrics,
@@ -39,7 +39,7 @@ pub struct RuntimeState {
     pub(crate) cache_cleaner: CacheCleaner,
     /// Cover media encoding through the platform receipt; ready files wait on disk.
     pub(crate) media_delivery_slots: Option<Arc<tokio::sync::Semaphore>>,
-    pub live: Option<LiveStore>,
+    pub subscriptions: Subscriptions,
     pub live_poller: LivePoller,
     pub host_bot: Option<Arc<Bot>>,
     /// Host-issued short-lived media links; unsupported hosts leave this empty and the

@@ -401,22 +401,25 @@ async fn disabling_live_stops_only_its_worker_and_keeps_other_tasks_available() 
     fixture.plugin.running = true;
     fixture.plugin.state.lock().unwrap().config.live_enabled = true;
     let poller = fixture.plugin.state.lock().unwrap().live_poller.clone();
-    let store = LiveStore::load(fixture.directory.path().join("fixture-subscriptions.json"))
-        .await
-        .unwrap();
+    let fake_subs = crate::live::test_support::FakeSubscriptionsPort::new();
     let dropped = Arc::new(AtomicBool::new(false));
     let marker = DropSignal(dropped.clone());
     let (started, entered) = oneshot::channel();
     let mut first = Some((marker, started));
     poller
-        .start_polling(&fixture.tasks, store, Duration::from_secs(60), move |_| {
-            let first = first.take();
-            async move {
-                let (_marker, started) = first.unwrap();
-                let _ = started.send(());
-                std::future::pending::<()>().await;
-            }
-        })
+        .start_polling(
+            &fixture.tasks,
+            fake_subs.handle(),
+            Duration::from_secs(60),
+            move |_| {
+                let first = first.take();
+                async move {
+                    let (_marker, started) = first.unwrap();
+                    let _ = started.send(());
+                    std::future::pending::<()>().await;
+                }
+            },
+        )
         .await;
     bounded(entered).await.unwrap();
     let mut updated = fixture.config();
@@ -471,13 +474,11 @@ async fn enabled_workers_can_be_cancelled_before_the_host_releases_business() {
         core::{event_bus::EventBus, onebot_client::ApiClient},
     };
     let mut fixture = Fixture::with_gate(BusinessGate::paused());
-    let live = LiveStore::load(fixture.directory.path().join("pending-subscriptions.json"))
-        .await
-        .unwrap();
+    let fake_subs = crate::live::test_support::FakeSubscriptionsPort::new();
     {
         let mut state = fixture.plugin.state.lock().unwrap();
         state.config.live_enabled = true;
-        state.live = Some(live);
+        state.subscriptions = fake_subs.handle();
         state.host_bot = Some(Arc::new(Bot::new(
             0,
             Arc::new(EventBus::new()),
